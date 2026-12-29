@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlumeVR · Performance</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6fa;--ink:#142a4c;--surface:#fff;--dim:#546987;--line:#dae3ef;--primary:#2259db;--wash:#e8efff;--ok:#087865;--warn:#a7580c;--base:#8596ae;--hint:#fff4df;--b:#087a70}
+@media(prefers-color-scheme:dark){:root{--bg:#101722;--surface:#172335;--ink:#ecf3ff;--dim:#afbed8;--line:#2e4057;--primary:#91b4ff;--wash:#263d62;--hint:#372d1e;--ok:#66dcb6;--warn:#ffc379;--base:#8b9bb2;--b:#69dac4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei UI","Yu Gothic UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(950px,100%);margin:auto;padding:20px 24px 45px}
+header,nav,.row,.inline,.head,.choose{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.head{justify-content:space-between}
+header{margin-bottom:30px}
+header strong{font-size:20px;letter-spacing:-.45px}
+small,.dim,footer,.sub{color:var(--dim);font-size:13px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,34px);line-height:1.3;letter-spacing:-.4px}h2{font-size:18px;line-height:1.4}h3{font-size:15px}p{margin-top:8px}p,td,th{overflow-wrap:anywhere}
+button,select{font:inherit;font-weight:600;font-size:14px;padding:9px 14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:42px;cursor:pointer}
+button[aria-pressed=true]{background:var(--wash);color:var(--primary);border-color:var(--primary)}
+button:hover,select:hover{border-color:var(--primary)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+nav{gap:8px;margin:22px 0 20px}
+article{background:var(--surface);border-radius:17px;border:1px solid var(--line);padding:24px;min-width:0}
+article+article,.grid+article,article+.grid{margin-top:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid article{margin:0}
+.value{font-size:28px;line-height:1.4;font-weight:700;letter-spacing:-.4px;margin-top:10px}
+.stat{font-size:clamp(22px,3.6vw,33px);font-weight:700;letter-spacing:-.7px}
+.good{color:var(--ok)}.alert{color:var(--warn)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin:20px 0 6px;font-size:13px;color:var(--dim)}
+.dot{border-radius:3px;background:var(--base);display:inline-block;width:11px;height:11px;margin-right:6px}
+.new{background:var(--primary)}.other{background:var(--b)}
+.bar{display:grid;grid-template-columns:1fr 90px;gap:9px;align-items:center;text-align:right;font-size:14px;font-weight:600}
+.track{border-radius:5px;background:var(--bg);height:13px;overflow:hidden}
+.fill{height:100%;border-radius:5px;background:var(--base)}
+.fill.new{background:var(--primary)}
+.mac{display:grid;grid-template-columns:1fr 1fr;gap:36px;padding-bottom:18px}
+.mac h3{font-weight:500;color:var(--dim);margin:12px 0 3px}
+.desc{padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+.banner{background:var(--hint);border-radius:10px;padding:12px 16px;font-size:14px;margin-top:14px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;margin-top:12px}
+td,th{border-bottom:1px solid var(--line);padding:10px 5px;font-weight:500}
+tr:last-child td{border:0}
+th{color:var(--dim);font-size:13px}
+td:first-child,th:first-child{text-align:left}
+input{font:inherit;width:100%;font-size:13px;min-width:0;display:block;margin-top:12px}
+input::file-selector-button{min-height:42px;padding:8px 12px;margin-right:10px;border:1px solid var(--line);border-radius:10px;background:var(--wash);color:var(--primary);cursor:pointer;font:inherit;font-weight:600}
+.status{font-size:13px;overflow-wrap:anywhere;white-space:pre-line}
+.tip{font-size:14px}
+code{font-size:13px;overflow-wrap:anywhere;padding:3px 5px;background:var(--bg);border-radius:4px}
+footer{margin-top:24px}
+canvas{width:100%;height:215px;margin:10px 0 0;display:block}
+[hidden]{display:none!important}
+@media(max-width:690px){main{padding:16px}article{padding:17px}.grid,.mac{grid-template-columns:1fr;gap:10px}.row{gap:7px}header{margin-bottom:22px}td,th{font-size:12px;padding:10px 2px}.bar{grid-template-columns:1fr 76px}nav button{font-size:13px;padding:8px 9px}header small{display:none}header select{padding:7px}.compare{table-layout:fixed}.compare th:first-child{width:34%}}
+@media print{body{background:transparent}nav,select,input{display:none}article{break-inside:avoid}.fill{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="inline"><svg width="30" height="34" viewBox="0 0 36 38" aria-hidden="true"><defs><linearGradient id="blue" x1="0" x2=".9" y1="1" y2="0"><stop stop-color="#2857f9"/><stop offset=".6" stop-color="#2373ec"/><stop offset="1" stop-color="#18c3e4"/></linearGradient></defs><path fill="url(#blue)" d="M1 37C0 17 10 4 35 1q-2 10-11 16l-8 2 9 1Q19 27 9 28l6 1Q11 33 4 34C10 21 17 14 28 7Q11 15 1 37Z"/></svg><strong>PlumeVR</strong><small>0.1.0-alpha.1</small></div><select id="lang" aria-label="Language · 语言 · 言語"><option value="zh">简体中文</option><option value="ja">日本語</option><option value="en">English</option></select></header>
+<h1 data-i="title"></h1>
+<p class="dim" data-i="subtitle"></p>
+<nav><button id="lab" aria-pressed="true" data-i="lab"></button><button id="ab" aria-pressed="false" data-i="ab"></button></nav>
+<section id="bench">
+<article>
+<div class="head"><h2 data-i="tx"></h2><label class="choose"><small data-i="rate"></small><select id="rate"><option value="30">30 Mbps</option><option value="100" selected>100 Mbps</option><option value="200">200 Mbps</option></select></label></div>
+<div class="legend"><span><i class="dot"></i>ALVR v20.14.1</span><span><i class="dot new"></i><span data-i="auto"></span></span></div>
+<div class="mac" id="bars" aria-live="polite"></div>
+<p class="desc" data-i="method"></p>
+<p class="banner" data-i="fallback"></p>
+</article>
+<div class="grid">
+<article><h2 data-i="rx"></h2><div class="value good">−66.1%</div><p data-i="rxnote"></p><p class="dim" data-i="rxlim"></p></article>
+<article><h2 data-i="idle"></h2><div class="value">17.24 MiB</div><p data-i="idlenote"></p><p class="dim" data-i="idlelim"></p></article>
+</div>
+<article><h2 data-i="picture"></h2><p data-i="same"></p><p data-i="surface"></p><p class="dim" data-i="limits"></p></article>
+<article><h2 data-i="first"></h2><p data-i="steps"></p><p data-i="unsigned" class="dim"></p></article>
+</section>
+<section id="reports" hidden>
+<article><h2 data-i="pair"></h2><p class="tip" data-i="guide"></p><p><code>.\plume.exe record 60 &gt; a.json</code></p><p class="dim" data-i="privacy"></p></article>
+<div class="grid">
+<article><label for="file0"><b>A</b> · <span data-i="base"></span></label><input id="file0" type="file" accept=".json,application/json"><p class="status" id="info0" aria-live="polite"></p></article>
+<article><label for="file1"><b>B</b> · <span data-i="trial"></span></label><input id="file1" type="file" accept=".json,application/json"><p class="status" id="info1" aria-live="polite"></p></article>
+</div>
+<article id="detail" hidden><h2 data-i="observed"></h2><div id="warning" class="banner" role="status" hidden></div>
+<table class="compare"><thead><tr><th data-i="metric"></th><th>A</th><th>B</th><th>B − A</th></tr></thead><tbody id="matrix"></tbody></table>
+<p class="dim" data-i="frame"></p></article>
+<article id="graph" hidden><div class="head"><h2 data-i="latency"></h2><div class="row"><span><i class="dot new"></i>A</span><span><i class="dot other"></i>B</span></div></div><canvas id="plot" role="img"></canvas><p class="dim" data-i="gap"></p></article>
+</section>
+<footer data-i="footer"></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const text={
+title:['测试结果与实机对比','測定結果と実機比較','Benchmarks and headset comparisons'],
+subtitle:['Windows 11 · Ryzen 7 7800X3D · RTX 3080 10 GiB · 驱动 617.14','Windows 11 · Ryzen 7 7800X3D · RTX 3080 10 GiB · ドライバー 617.14','Windows 11 · Ryzen 7 7800X3D · RTX 3080 10 GiB · Driver 617.14'],
+lab:['本机测试','ローカル検証','Local benchmarks'],
+ab:['对比头显报告','実機レポート比較','Compare headset reports'],
+tx:['视频发送线程','映像送信スレッド','Video sender thread'],
+rate:['模拟码率','想定ビットレート','Nominal rate'],
+auto:['PlumeVR 自动分组','PlumeVR 自動送信','PlumeVR Auto'],
+cycles:['每帧 CPU 周期','フレーム当たり CPU サイクル','Thread cycles per frame'],
+p95:['发送耗时 P95（毫秒）','送信時間 P95（ミリ秒）','Send time P95 (ms)'],
+method:['每组 6 轮，每轮预热 30 帧后测量 180 帧。按 90 Hz 生成可变大小的模拟帧，在本机回环校验收到的字节。图中为每轮平均周期及第 95 百分位耗时的中位数。实际游戏帧率和无线延迟仍需实测。','90 Hz 相当の可変長データで 30 フレームの準備後、各 180 フレームを 6 回測定。ループバックの受信内容を照合し、平均サイクル数と送信時間の第 95 パーセンタイルを各回で求め、その中央値を表示。ゲーム FPS と Wi-Fi 遅延は未検証です。','Six runs per path with 30 warm-up and 180 measured frames each. Variable payloads model 90 Hz. A loopback receiver verified the bytes. Values are medians of per-run mean cycles and 95th-percentile send times. Game FPS and Wi-Fi latency still require a headset test.'],
+fallback:['回退到逐包发送时，性能接近原版。60 组配对复测中，100 和 200 Mbps 的发送 P95 分别高约 0.02% 和 2.49%。实际 Wi-Fi 上若出现卡顿或丢包，可切为逐包发送对照。','個別送信に戻ると従来版と同程度です。60 組の比較で送信時間 P95 は 100 Mbps で約 0.02%、200 Mbps で約 2.49% 増加。Wi-Fi で映像が乱れる場合は個別送信でも比較してください。','The Individual fallback tracked the baseline closely. In 60 paired runs per rate, send P95 was about 0.02% higher at 100 Mbps and 2.49% higher at 200 Mbps. Try Individual if Auto produces Wi-Fi stalls or packet loss.'],
+rx:['接收端分片重组','受信側の再構成','Receiver reassembly'],
+rxnote:['每帧 140,000 字节时，接收线程每帧 CPU 周期从 747,604 降至 253,759。预热后，测试线程未观察到新的 Rust 堆分配。','140,000 バイトのフレームで受信側の CPU サイクルが 747,604 から 253,759 に減少。準備後の測定スレッドで Rust の追加ヒープ割り当ては観測されませんでした。','At 140,000 bytes per frame, cycles fell from 747,604 to 253,759. No new Rust heap allocations were observed on the measured thread after warm-up.'],
+rxlim:['仅 Windows 回环。Quest 上的功耗、帧率和温度尚未验证。','Windows ループバックのみ。Quest の電力、FPS、温度は未検証です。','Windows loopback only. Quest power, FPS and thermals remain untested.'],
+idle:['面板待机工作集','パネルの待機時ワーキングセット','Idle panel working set'],
+idlenote:['三次隐藏窗口测试的中位数。私有内存中位数为 5.64 MiB。预热后各观察约 4 秒，CPU 计时器未记录增量。','非表示での 3 回の中央値。プライベートバイトは中央値 5.64 MiB。各回の準備後、約 4 秒間の CPU 時間に計測可能な増加はありませんでした。','Median of three hidden starts. Median private bytes were 5.64 MiB. The CPU timer showed no measurable increase in each four-second post-warm-up window.'],
+idlelim:['不含游戏、SteamVR、驱动和实时采样。可关闭面板继续串流。','ゲーム、SteamVR、ドライバーと配信時の監視は対象外です。配信中にパネルを終了できます。','Excludes game, SteamVR, driver and live polling. The panel can exit during play.'],
+picture:['画面一致性与显存','映像の一致と VRAM','Image checks and VRAM'],
+same:['RTX 3080 的实际渲染和 NVENC 测试中，10 组共 80 帧合成画面的原版、标准复制和实验直传输出逐字节相同，覆盖 H.264 与 HEVC。另有 16 项回退和适用条件测试通过。','RTX 3080 の実レンダラーと NVENC を使い、H.264 と HEVC で合成映像 10 組 80 フレームを検証。従来版、標準コピー、試験的な直接入力の出力がバイト単位で一致し、フォールバックと適用条件の 16 項目も通過しました。','The RTX 3080 renderer and NVENC produced byte-identical output across stock, copy and direct paths in 10 synthetic cases totaling 80 frames with H.264 and HEVC. Sixteen eligibility and fallback cases passed.'],
+surface:['直传默认关闭。以 2176 × 960 的四字节纹理为例，理论上可省一次复制及 7.97 MiB 纹理负载。驱动分配、缓存和头显协商尺寸都会影响整机实际显存。','直接入力は初期設定では無効です。2176 × 960 の 4 バイトテクスチャなら、理論上はコピー 1 回と 7.97 MiB 分のデータが不要になります。実際の VRAM はドライバーやキャッシュ、映像サイズによります。','Direct input is off by default. For a four-byte 2176 × 960 texture it can eliminate one copy and a logical 7.97 MiB texture. Actual VRAM depends on allocation, caching and negotiated size.'],
+limits:['这组一致性检查使用 320 × 192 和 384 × 192 小画面。真实游戏、长时间运行及无线头显还需验证。','一致の検証には 320 × 192 と 384 × 192 の小さな映像を使用しました。実際のゲーム、長時間の使用、無線ヘッドセットは未検証です。','This consistency test uses small 320 × 192 and 384 × 192 outputs. Games, long sessions and wireless headsets remain unverified.'],
+first:['首次试用','初回の確認','First headset session'],
+steps:['先运行一次 SteamVR 并完全退出。完整解压到可写目录，双击 PlumeVR.exe 注册驱动并启动 SteamVR。头显先用 ALVR v20.14.1 或单独的 PlumeVR 测试客户端。核对主机名后配对，按提示重启。先保持原画与标准输入，再一次只改一项。','SteamVR を一度起動して終了。書き込み可能なフォルダーに展開して PlumeVR.exe からドライバーを登録し、SteamVR を起動します。ヘッドセットでは ALVR v20.14.1 または PlumeVR テスト版を一つだけ開き、ホスト名を確認してペアリングします。オリジナル映像と標準入力で始め、一つずつ変更してください。','Start SteamVR once and exit it. Extract to a writable folder. Open PlumeVR.exe, register the driver and start SteamVR. Open ALVR v20.14.1 or the PlumeVR test app on the headset, check the hostname, pair and restart when prompted. Start with Original and Standard input. Change one setting at a time.'],
+unsigned:['Windows 包未正式签名，APK 使用本地测试签名。若已注册 ALVR，先从原应用取消注册。只在可信局域网内测试。移除或移动前先退出 SteamVR 并取消驱动注册。','Windows 版は未署名で、APK はローカルのテスト署名です。ALVR を登録済みの場合は元のアプリで解除し、信頼できる LAN で使用してください。移動や削除の前に SteamVR を終了し登録を解除します。','Windows build unsigned. APK signed with a local test identity. Unregister any prior ALVR driver from its own app first. Test on a trusted LAN. Exit SteamVR and unregister before moving or removing the folder.'],
+pair:['保持画面条件一致','映像条件をそろえる','Keep the picture settings fixed'],
+guide:['在同一场景预热后，从「性能」保存报告，或用下方命令采样。退出 SteamVR 后只改一个选项，复测时另存为 b.json。每种条件建议测 60 秒并交换顺序重测。','同じ場面で準備後、パフォーマンス画面で保存するか、下のコマンドで記録します。SteamVR を終了して一つだけ変更し、再測定は b.json に保存します。各 60 秒程度、順序を入れ替えて繰り返してください。','Warm up in the same scene. Save from Performance or use the command below. Stop SteamVR, change one option and save the next run as b.json. Try 60 seconds per run and reverse the order.'],
+privacy:['只在当前页面内存中处理，每份最多 1 MiB。请选性能报告，勿选 session.json 或 status 输出。','各 1 MiB まで、このページのメモリ内でのみ処理します。session.json や status 出力ではなく、性能レポートを選択してください。','Processed in this page’s memory only. Limit 1 MiB per report. Select a performance report. Keep session.json and status private.'],
+base:['基准','基準','Baseline'],trial:['对照','比較','Trial'],observed:['采样对比','測定値の比較','Sample comparison'],
+metric:['指标','指標','Metric'],count:['有效采样','有効な測定数','Valid samples'],gaps:['缺失采样','欠測','Gaps'],seconds:['时长 (s)','時間 (s)','Span (s)'],
+frame:['总延迟 P95 按采样汇总计算。帧间隔取每次最近最多 180 帧的 P95，再计算采样中位数。丢包显示采样时观测到的每秒最大值。','総遅延の P95 はサンプル間で計算。フレーム間隔は直近最大 180 区間の P95 の中央値。ロスは毎秒の値の最大です。','Total P95 covers sampled summaries. Frame intervals use the median of each rolling P95 over at most 180 intervals. Loss is the highest sampled packets/s.'],
+latency:['总延迟随时间变化','総遅延の推移','Sampled latency over time'],
+gap:['横轴为秒，纵轴为毫秒。断线表示该次缺少采样，长时间间隔不作插值。','横軸は秒、縦軸はミリ秒。欠測と長い空白は線で結びません。','Seconds on the horizontal axis, milliseconds on the vertical. Missing values and long gaps interrupt the lines.'],
+fps:['头显 FPS 中位数','HMD FPS 中央値','Median headset FPS'],pc:['电脑 FPS 中位数','PC FPS 中央値','Median PC FPS'],total:['总延迟中位数 (ms)','総遅延の中央値 (ms)','Median total (ms)'],tail:['总延迟 P95 (ms)','総遅延 P95 (ms)','Total P95 (ms)'],
+framep:['帧间隔 P95 中位数 (ms)','間隔 P95 中央値 (ms)','Median frame P95 (ms)'],
+net:['网络中位数 (ms)','通信の中央値 (ms)','Median network (ms)'],
+encode:['编码中位数 (ms)','エンコード中央値 (ms)','Median encode (ms)'],decode:['解码中位数 (ms)','デコード中央値 (ms)','Median decode (ms)'],
+lost:['最高丢包数 / 秒','最大ロス / 秒','Max loss / s'],bitrate:['码率中位数 (Mbps)','ビットレート中央値 (Mbps)','Median rate (Mbps)'],
+bad:['文件无效，请选择 plumevr.performance.v1 报告。','plumevr.performance.v1 レポートを選択してください。','Select a valid plumevr.performance.v1 report.'],
+missing:['部分画面参数缺失，请手动核对。','一部の映像情報が不足しています。設定を確認してください。','Some picture fields are missing. Check settings manually.'],
+changed:['画面参数不同或中途有变化，不能单独归因于传输或编码优化。','映像条件が異なるか途中で変化しています。転送やエンコードだけの効果は判断できません。','Picture settings differ or changed during a run. These results cannot isolate transport or encoder effects.'],
+tooFew:['有效采样少于 30 次或有空缺，建议延长采样并重测。','有効な測定が 30 件未満、または欠測があります。測定時間を延ばして再試行してください。','Fewer than 30 valid samples or some samples missing. Repeat with a longer capture.'],
+unknown:['未知','不明','Unknown'],plain:['逐包','個別','Individual'],group:['分组上限','最大グループ','Group limit'],direct:['直传','直接入力','Direct'],copy:['复制','コピー','Copy'],
+footer:['PlumeVR · 本地报告 · 不会上传任何测试文件','PlumeVR · ローカルレポート · ファイル送信なし','PlumeVR · Local report · Files stay on this device']
+};
+let lang=['zh','ja','en'].indexOf(navigator.language.toLowerCase().split('-')[0]);
+if(lang<0)lang=2;
+const t=k=>text[k][lang];
+const cells=[null,null], sequence=[0,0],errors=[false,false];
+$('lang').value=['zh','ja','en'][lang];
+function format(n,d=2){return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function add(host,tag,cls='',value=''){const el=document.createElement(tag);el.className=cls;el.textContent=value;host.append(el);return el}
+const measurements={30:[1199653,671660,0.4394,0.2647],100:[3955881,1963675,1.3352,0.6991],200:[7772434,3712179,2.6220,1.2644]};
+function bench(){
+ const values=measurements[$('rate').value],root=$('bars');
+ root.replaceChildren();
+ for(let i=0;i<4;i+=2){
+  const a=values[i],b=values[i+1],column=add(root,'div');
+  add(column,'h3','',t(i?'p95':'cycles'));
+  add(column,'div','stat good','−'+format((1-b/a)*100,1)+'%');
+  for(let j=0;j<2;j++){
+   const value=values[i+j],row=add(column,'div','bar'),track=add(row,'div','track');
+   add(track,'div',j?'fill new':'fill').style.width=100*value/a+'%';
+   add(row,'span','',format(value,i?4:0));
+  }
+ }
+}
+const numeric=x=>Number.isFinite(x)&&x>=0&&x<=1e9;
+const summaryFields=['client_fps','server_fps','video_mbits_per_sec','total_latency_ms','network_latency_ms','encode_latency_ms','decode_latency_ms','packets_lost_per_sec'];
+function assert(cond){if(!cond)throw Error('invalid')}
+function pipeline(p){
+ if(p==null)return null;
+ assert(['H264','HEVC','AV1','Unknown'].includes(p.codec)&&['Direct','Copy','Unknown'].includes(p.nvenc));
+ assert(['eye_width','eye_height','hz'].every(k=>numeric(p[k])&&Number.isInteger(p[k])&&p[k]<=65535));
+ assert(['ten_bit','hdr','ffr'].every(k=>typeof p[k]==='boolean'));
+ assert(p.group_limit===null||(Number.isInteger(p.group_limit)&&p.group_limit>=0&&p.group_limit<256));
+ return {picture:[p.codec,p.eye_width+'×'+p.eye_height,p.hz+' Hz',p.ten_bit?'10 bit':'8 bit',p.hdr?'HDR':'SDR','FFR '+(p.ffr?'✓':'✕')].join(' · '),known:p.codec!=='Unknown'&&p.eye_width*p.eye_height*p.hz>0,udp:p.group_limit,nv:p.nvenc};
+}
+function parse(bytes){
+ assert(bytes.byteLength>0&&bytes.byteLength<=1048576);
+ const u=new Uint8Array(bytes);
+ const enc=(u[0]===255&&u[1]===254)?'utf-16le':(u[0]===254&&u[1]===255)?'utf-16be':'utf-8';
+ const raw=JSON.parse(new TextDecoder(enc,{fatal:true}).decode(bytes));
+ assert(raw.format==='plumevr.performance.v1'&&Array.isArray(raw.observations)&&raw.observations.length>0&&raw.observations.length<=90);
+ const valid=[],points=[],paths=[];let last=-1;
+ for(const row of raw.observations){
+  assert(Number.isSafeInteger(row.elapsed_ms)&&row.elapsed_ms>=0&&row.elapsed_ms>=last&&row.elapsed_ms<=86400000);
+  last=row.elapsed_ms;
+  const m=row.metrics;
+  if(m===null){points.push([last/1000,null]);continue}
+  assert(m&&m.summary&&summaryFields.every(k=>numeric(m.summary[k])));
+  assert(m.p95_frame_ms===null||numeric(m.p95_frame_ms));
+  points.push([last/1000,m.summary.total_latency_ms]);
+  valid.push(m);
+  paths.push(pipeline(m.pipeline));
+ }
+ assert(valid.length&&raw.valid_samples===valid.length&&raw.gaps===points.length-valid.length);
+ return {valid,points,paths};
+}
+function median(vals){
+ if(!vals.length)return null;
+ const sorted=vals.slice().sort((a,b)=>a-b);
+ return (sorted[Math.floor((vals.length-1)/2)]+sorted[Math.floor(vals.length/2)])/2;
+}
+function calculate(report){
+ const rows=report.valid,all=key=>rows.map(m=>m.summary[key]),med=key=>median(all(key));
+ const lat=all('total_latency_ms').sort((a,b)=>a-b);
+ return {count:rows.length,gaps:report.points.length-rows.length,seconds:report.points.at(-1)[0]-report.points[0][0],fps:med('client_fps'),pc:med('server_fps'),total:median(lat),tail:lat[Math.ceil(.95*lat.length)-1],framep:median(rows.map(m=>m.p95_frame_ms).filter(numeric)),net:med('network_latency_ms'),encode:med('encode_latency_ms'),decode:med('decode_latency_ms'),lost:Math.max(...all('packets_lost_per_sec')),bitrate:med('video_mbits_per_sec')};
+}
+function pathName(p){
+ if(!p)return t('unknown');
+ const network=p.udp===null?t('unknown'):p.udp===0?'TCP':p.udp===1?'UDP '+t('plain'):'UDP · '+t('group')+' '+p.udp;
+ const nv=p.nv==='Unknown'?t('unknown'):t(p.nv==='Direct'?'direct':'copy');
+ return p.picture+'\n'+network+' · NVENC '+nv;
+}
+function refresh(){
+ const active=cells.filter(Boolean);
+ for(let i=0;i<2;i++){
+  const line=$('info'+i),r=cells[i];
+  line.className='status '+(errors[i]?'alert':'dim');
+  line.textContent=errors[i]?t('bad'):r?[...new Set(r.paths.map(pathName))].slice(0,3).join('\n'):'';
+ }
+ $('detail').hidden=$('graph').hidden=!active.length;
+ if(!active.length)return;
+ const all=active.flatMap(r=>r.paths);
+ const warnings=[];
+ if(all.some(p=>!p||!p.known))warnings.push(t('missing'));
+ if(new Set(all.filter(Boolean).map(p=>p.picture)).size>1)warnings.push(t('changed'));
+ if(active.some(r=>r.valid.length<30||r.valid.length!==r.points.length))warnings.push(t('tooFew'));
+ $('warning').hidden=!warnings.length;
+ $('warning').textContent=warnings.join(' ');
+ const stats=cells.map(r=>r?calculate(r):null),matrix=$('matrix');
+ matrix.replaceChildren();
+ for(const key of Object.keys(stats[0]||stats[1])){
+  const row=add(matrix,'tr'),digits=['count','gaps','lost'].includes(key)?0:2;
+  add(row,'td','',t(key));
+  const [a,b]=stats.map(r=>r&&r[key]);
+  for(const x of [a,b])add(row,'td','',x===null?'—':format(x,digits));
+  const diff=a===null||b===null?null:+(b-a).toFixed(digits);
+  const better=diff===null||diff===0||['count','seconds','bitrate'].includes(key)?'':(diff>0)===['fps','pc'].includes(key)?'good':'alert';
+  add(row,'td',better,diff===null?'—':(diff>0?'+':'')+format(diff,digits));
+ }
+ draw();
+}
+function draw(){
+ const canvas=$('plot'),w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(3,window.devicePixelRatio||1);
+ if(!w||!h||$('graph').hidden)return;
+ const both=cells.filter(Boolean).flatMap(r=>r.points);
+ if(!both.length)return;
+ canvas.width=Math.floor(w*scale);canvas.height=Math.floor(h*scale);
+ const ctx=canvas.getContext('2d'),colors=getComputedStyle(document.documentElement),c=k=>colors.getPropertyValue('--'+k);
+ const bottom=h-26,top=14,max=Math.max(5,Math.ceil(Math.max(...both.map(v=>v[1]??0))/5)*5),end=Math.max(1,Math.ceil(Math.max(...both.map(v=>v[0]))));
+ ctx.scale(scale,scale);ctx.font='12px "Segoe UI",sans-serif';
+ const left=ctx.measureText(String(max)).width+17,right=w-23;
+ const py=y=>bottom-(bottom-top)*y/max,px=x=>left+(right-left)*x/end;
+ ctx.fillStyle=c('dim');ctx.strokeStyle=c('line');ctx.textAlign='right';
+ for(let j=0;j<=4;j++){
+  const val=max*j/4,y=py(val);
+  ctx.fillText(String(+val.toFixed(2)),left-8,y+4);
+  ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+ }
+ const ticks=w<450?2:5;
+ ctx.textAlign='center';
+ for(let j=0;j<=ticks;j++){const sec=end*j/ticks;ctx.fillText(String(+sec.toFixed(1))+' s',px(sec),h-4)}
+ for(let i=0;i<2;i++){
+  if(!cells[i])continue;
+  ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle=c(i?'b':'primary');ctx.setLineDash(i?[6,4]:[]);
+  let previous=null;
+  ctx.beginPath();
+  for(const [x,y] of cells[i].points){
+   if(y===null){previous=null;continue}
+   if(previous===null||x-previous>3)ctx.moveTo(px(x),py(y));else ctx.lineTo(px(x),py(y));
+   previous=x;
+  }
+  ctx.stroke();
+  for(const [x,y] of cells[i].points){
+   if(y===null)continue;
+   ctx.beginPath();ctx.arc(px(x),py(y),1.8,0,2*Math.PI);ctx.fill();
+  }
+ }
+}
+function translate(){
+ document.documentElement.lang=['zh-CN','ja','en'][lang];
+ document.title='PlumeVR · '+t('title');
+ for(const el of document.querySelectorAll('[data-i]'))el.textContent=t(el.dataset.i);
+ $('plot').setAttribute('aria-label',t('latency')+' · '+t('gap'));
+ bench();refresh();
+}
+$('lang').onchange=()=>{lang=['zh','ja','en'].indexOf($('lang').value);translate()};
+$('rate').onchange=bench;
+for(const id of ['lab','ab'])$(id).onclick=()=>{
+ $('lab').setAttribute('aria-pressed',String(id==='lab'));$('ab').setAttribute('aria-pressed',String(id==='ab'));
+ document.querySelector('[data-i="subtitle"]').hidden=id!=='lab';
+ $('bench').hidden=id!=='lab';$('reports').hidden=id!=='ab';draw();
+};
+for(let i=0;i<2;i++)$('file'+i).onchange=async event=>{
+ const file=event.target.files[0],seq=++sequence[i];
+ cells[i]=null;errors[i]=false;refresh();
+ if(!file)return;
+ try{
+  assert(file.size<=1048576);
+  const bytes=await file.arrayBuffer();
+  if(seq!==sequence[i])return;
+  cells[i]=parse(bytes);
+ }catch(e){if(seq===sequence[i])errors[i]=true}
+ refresh();
+};
+window.addEventListener('resize',draw);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+translate();
+</script>
+</body>
+</html>

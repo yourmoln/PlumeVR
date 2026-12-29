@@ -1,0 +1,71 @@
+# What we measured
+
+[Back to PlumeVR](../README.md) · [Build and test](BUILD.md) · [Sender data](data/sender.csv) · [Fallback data](data/fallback.csv) · [Receiver data](data/receiver.csv)
+
+**Scope of the Alpha 1 tests.** These are local experiments on Windows 11 x64 with a Ryzen 7 7800X3D, 32 GiB RAM, an RTX 3080 10 GiB, driver 617.14 and Rust 1.88.0. The reference is [ALVR v20.14.1](https://github.com/alvr-org/ALVR/tree/a9f6542fa507a841f40ab4f3fcb531427cd02550). A Quest over Wi-Fi, motion-to-photon latency, full SteamVR memory use and sustained game frame rates still need measurement. The numbers below describe different parts of the pipeline. Adding the percentages or subtracting the times from a game's frame time would be misleading.
+
+## Windows video sender
+
+One stock receiver checked every payload. We timed packet construction and sending on the sending thread. Variable-length encoded payloads approximate 90 Hz, including larger keyframes, with no real-time pacing. The socket uses IPv4 loopback with packet size setting 1400. Windows accepted groups of up to 32 datagrams. There was no fallback in the Auto arm.
+
+| Nominal Mbps | ALVR cycles/frame | Auto cycles/frame | Change | ALVR send P95 | Auto send P95 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 1,199,653 | 671,660 | −44.0% | 0.4394 ms | 0.2647 ms |
+| 100 | 3,955,881 | 1,963,675 | −50.4% | 1.3352 ms | 0.6991 ms |
+| 200 | 7,772,434 | 3,712,179 | −52.2% | 2.6220 ms | 1.2644 ms |
+
+Each row compares medians of six runs, with 30 warm-up and 180 measured frames per arm per run. We used all six orders of the three arms, including Individual. The CSV records each run's mean thread cycles and nearest-rank 95th percentile of elapsed time. Thread cycles do not measure total system CPU or work deferred to the network stack. Real adapters and access points may behave differently. Grouped sends can change burst timing.
+
+**Individual UDP.** The larger follow-up used two sets of 30 alternating AB/BA pairs per rate. At 100 Mbps the median paired changes versus ALVR were about +0.36% in cycles and +0.02% in send P95. At 200 Mbps they were +0.32% and +2.49%. This path is a compatibility option. There is no consistent speed advantage in these samples. Paired ratios use each run's baseline, so they differ from ratios of aggregate medians.
+
+## Client fragment reassembly
+
+These Windows loopback tests use the same Rust receiver code as the optional APK. Six timing runs and two allocation runs per arm use 120 measured frames each. The allocator counter covers calls on the measured thread after warm-up.
+
+| Payload | ALVR cycles/frame | PlumeVR cycles/frame | ALVR receive P95 | PlumeVR receive P95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 40,000 B | 203,480 | 79,216 | 0.0671 ms | 0.0238 ms |
+| 140,000 B | 747,604 | 253,759 | 0.2456 ms | 0.0829 ms |
+| 280,000 B | 1,516,415 | 510,344 | 0.4843 ms | 0.1822 ms |
+| 900,000 B | 5,042,940 | 2,014,831 | 1.5508 ms | 0.6233 ms |
+
+For 140,000 B frames the measured cycles fell 66.1%. The local Rust allocator saw 1.0667 allocations/frame on the reference path and zero in all 960 measured PlumeVR allocation samples. A larger frame or a new slot can still allocate. Buffers retain their high-water size. The [receiver](../receive) limits a reassembled frame including its serialized header to 16 MiB and 32,768 fragments. Larger frames are rejected. Quest ARM64 timing, memory, power and thermals are unknown.
+
+## Protocol and restart checks
+
+The [loopback harness](../compat) exercised real server and client cores in separate Windows processes. We used both the reference receiver and the optional reassembly changes. Each combination of TCP or UDP with H.264 or HEVC ran twice per client. An extra run per combination locked the private session file during negotiation. These 16 ordinary sessions and 8 fault-injection sessions each used one persistent client and two consecutive server processes.
+
+Each locked case kept the file unchanged, rolled back the settings, reported a failed save and announced no restart while locked. The handshake succeeded after unlocking, announced one restart and loaded the negotiated settings in the next process. The control loop can time out dialing during the deliberate pause. The harness reports these attempts separately from completed connections. Earlier stress tests also saw occasional Windows connection resets in the incompatible-version check. A reset alone is a failure. All 24 final cases verified an actual protocol rejection.
+
+At 320×192 per eye the software codec fixtures sent 312 video access units. The harness deliberately rejected one per case and requested an IDR. All 288 expected decoded pictures matched their reference. This exercises restart and recovery with synthetic tracking, control and local transport. The harness substitutes the SteamVR integration and uses software decoders on the PC.
+
+## Image checks and memory
+
+- [Transport tests](../transport) compare the bytes of each datagram and the reassembled NAL, including boundaries, reordered inputs, failures, media sharing and late or missing fragments. The encoder settings do not change when selecting the UDP path.
+- The [hardware test](../gpu) exercised the real Windows renderer and NVENC on 80 synthetic frames. Stock, standard copy and direct input produced identical configuration NALs, video payloads, timestamps and IDR flags. Ten eight-frame cases covered H.264 and HEVC, foveation, rate changes and selected color correction settings. These fixtures use small 320×192 or 384×192 outputs. Sixteen eligibility and recovery cases also passed.
+- Direct NVENC input is **off by default**. A shared 2176×960 texture avoids one logical 7.97 MiB payload and its copy. The comparison depends on actual negotiated dimensions. Allocation alignment, driver caches and other surfaces affect process VRAM.
+- On three starts of the packaged controller's hidden `check-ui` diagnostic, working set was 17.17–17.69 MiB and private bytes 5.55–5.78 MiB. With SteamVR stopped and no registered PlumeVR driver, the median was 17.24 MiB working set and 5.64 MiB private. After a 1.7-second warm-up, two process samples roughly 3.97 seconds apart showed no increase in CPU time at the timer's resolution. This short test excludes driver, game, compositor and active polling. The panel can exit while streaming.
+- The [panel, profiles and registration tests](BUILD.md) cover 60 Rust cases. The preview renderer checked 99 layouts at each of 9 scales from 65% to 300% across three languages, with zero detected text overflows using the installed fonts. Preview readings are fixtures. The package checks run in a temporary location. No user driver was registered for the tests.
+
+## Reproduce the comparisons
+
+Follow the [build requirements](BUILD.md). Use a clean upstream tree, a populated Cargo cache and new output filenames. Run hardware tests only on appropriate hardware. The sender's `--require-segmentation` option intentionally fails on networks where the probe falls back. See the [sender](../transport), [receiver](../receive), [GPU](../gpu) and [protocol](../compat) test descriptions for exact dependencies and limitations.
+
+```powershell
+python -B transport/verify.py ../ALVR --require-segmentation --benchmark tx.csv
+python -B transport/verify.py ../ALVR --benchmark plain-a.csv --plain-rounds 30
+python -B transport/verify.py ../ALVR --benchmark plain-b.csv --plain-rounds 30
+python -B receive/verify.py ../ALVR --benchmark rx.csv
+python -B compat/run.py --upstream ../ALVR --scratch ../compat-dev --boot --transport --status-cli --repeat 2
+python -B compat/run.py --upstream ../ALVR --scratch ../compat-dev --boot --transport --status-cli --repeat 2 --client-receive
+```
+
+## A useful headset test
+
+Open the [offline comparison tool](compare.html) from your local source checkout in a modern browser. Choose **Compare headset reports** to load two local performance JSON files. The viewer accepts the panel or CLI format, including UTF-16 redirection from Windows PowerShell. It checks for differences in the reported video configuration and shows the active UDP and NVENC paths. It does not send the files anywhere.
+
+1. Start with Original, Standard NVENC input and Auto UDP. Note headset OS, headset refresh rate, GPU driver, game scene and router. Use a wired PC and avoid other network traffic during each run.
+2. Warm up the game. Save a report from Performance or run `.\plume.exe record 60 > a.json`. Check that the actual codec, eye resolution, bit depth, FFR and refresh rate match. The status command contains identifying information and should stay private.
+3. Stop SteamVR, change just one option and repeat the same scene. Compare Auto against Individual first. Check the reported paths to detect fallback. For Direct, keep all network and encoder settings constant. Repeat in both orders.
+4. Compare frame interval P95, packet loss, network time, encode time and the headset view. Check fast head motion, text edges and dark gradients. Stop if the image becomes unstable. Roll back on a regression.
+5. A report holds at most 90 summaries. Its latency P95 spans sampled summaries. The frame-interval P95 on each row covers at most 180 recent headset intervals. Gaps and reconnects matter. Avoid interpreting either number as a full per-frame trace or an external latency measurement.
