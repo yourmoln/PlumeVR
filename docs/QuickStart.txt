@@ -1,0 +1,86 @@
+PlumeVR   /   0.1.0-alpha.1   /   Windows x64   /   Quest 3 • Quest 3S
+https://github.com/yourmoln/PlumeVR
+
+简体中文
+
+这是本地测试版，Windows 程序未签名。尚未通过真实头显串流验证。
+请先退出 VR 游戏。备份自己的设置，保留完整解压目录。
+
+1. 安装 Steam 和 SteamVR。先单独启动 SteamVR 一次，再完全退出。
+2. 解压到本机可写的独立目录。运行 PlumeVR.exe，无需管理员权限。
+   可先在此目录运行 .\plume.exe verify 检查文件是否完整。
+3. 选择「注册驱动」。如已有 ALVR 驱动，请先在原应用中取消它的注册。
+   打开 SteamVR 后，在可信局域网中启动头显的 ALVR v20.14.1 或可选
+   PlumeVR 测试客户端。两者只运行一个。优先用网线连接 PC 和路由器。
+4. 打开「头显」，核对头显内显示的主机名，再点「配对」。找不到时可选择
+   「通过 IP 配对」，填写头显显示的主机名和局域网 IPv4 地址。
+   如提示重启，先保存游戏，选择「重启 SteamVR」，再重新连接头显。
+   若提示手动退出，请从 SteamVR 菜单退出，然后在面板重新启动。
+   首次连接建议保留「保持原画」。其他预设会改变视频参数。
+5. 在「性能」中点「保存报告」可导出最近最多 90 次采样。游戏时可以关闭面板。
+   排查丢包可先退出 SteamVR，在「设置 → 串流选项」试用「逐包发送」。
+   NVENC 直传为实验功能，默认使用标准输入。请每次只改动一项。
+   卸载或移动前先退出 SteamVR，在「设置」中「取消注册」，再删除或移动目录。
+
+找不到设备时检查是否同一局域网、是否开启了访客隔离、SteamVR 加载项中的
+alvr_server 是否已启用，以及 Windows 防火墙对可信专用网络的授权。
+不要关闭防火墙或将端口映射到公网。配置和配对信息保存在本目录，请勿分享。
+如感到眩晕或画面不稳定，请摘下头显停止测试。
+
+日本語
+
+署名のない Windows テスト版です。実機でのストリーミングは未検証です。
+VR ゲームを終了し、以前の設定をバックアップしてから開始してください。
+
+1. Steam と SteamVR をインストールし、一度 SteamVR を起動して終了します。
+2. 書き込み可能な専用フォルダーにすべて展開し、PlumeVR.exe を開きます。
+   管理者権限は不要です。ファイル確認には .\plume.exe verify を使えます。
+3. 「ドライバーを登録」を選びます。以前の ALVR ドライバーがある場合は、
+   元のアプリで登録を解除します。「SteamVR を起動」を選んでください。
+4. 信頼できる同一 LAN で、ヘッドセットの ALVR v20.14.1 または PlumeVR
+   テスト版を一つだけ開きます。PC は有線 LAN を推奨します。
+   「ヘッドセット」でホスト名を照合し、「ペアリング」を選びます。
+   検出されない場合は「IP でペアリング」でヘッドセットに表示された
+   ホスト名とプライベート IPv4 アドレスを入力します。
+   再起動を求められたらゲームを保存し、SteamVR を再起動して再接続します。
+   手動での終了が必要な場合は SteamVR のメニューから終了し、パネルで起動します。
+5. 初回は「オリジナル」を推奨します。他のプリセットは映像設定を変更します。
+   パフォーマンス画面で直近最大 90 件の測定値を保存できます。
+   パケットロスがあれば SteamVR を終了し、「設定 → 配信オプション」で
+   「個別送信」を試してください。NVENC の直接入力は試験機能です。
+   配信中にパネルを閉じても接続は継続します。移動や削除の前に SteamVR を
+   終了し、「設定」で「登録を解除」を選んでください。
+
+検出できない場合は LAN の端末間通信、SteamVR の alvr_server アドオン、
+プライベートネットワークでのファイアウォールの許可を確認してください。
+インターネットへのポート開放や設定ファイルの共有は避けてください。
+気分が悪いときや映像が不安定なときは、ヘッドセットを外してください。
+
+English
+
+Unsigned Windows test build. Real headset streaming has not been verified.
+Close VR games and back up your settings before testing.
+
+1. Install Steam and SteamVR. Start SteamVR once, then exit it completely.
+2. Extract the whole folder to a separate writable local directory.
+   Open PlumeVR.exe as a normal user. Run .\plume.exe verify for an integrity check.
+3. Select Register driver. If an ALVR driver is registered, unregister it in
+   its own application first. Then choose Start SteamVR.
+4. On a trusted LAN, open either ALVR v20.14.1 or the optional PlumeVR test app
+   on the headset. Run only one at a time. Prefer Ethernet for the PC.
+   Under Headsets, match the hostname shown inside the headset, then select Pair.
+   If discovery fails, use Pair by IP with the hostname and private IPv4
+   address from the headset.
+   If asked, save your game, restart SteamVR from the panel and reconnect.
+   If manual exit is needed, quit from SteamVR's menu and start it from the panel.
+5. Start with Original. Other profiles change the video settings. You can
+   close the panel while streaming. Save up to 90 samples from Performance.
+   If you see packet loss, exit SteamVR and try Individual UDP in Settings
+   under Streaming options. Direct NVENC input is experimental and off by default.
+   Before moving or deleting this folder, exit SteamVR and select Unregister
+   in Settings.
+
+If discovery fails, check LAN isolation, the alvr_server SteamVR add-on and
+Windows Firewall permissions for your trusted private network. Keep the
+firewall on and avoid port forwarding. Keep session and pairing data private.
+Remove the headset if the view becomes unstable or you feel uncomfortable.
