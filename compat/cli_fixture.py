@@ -33,6 +33,7 @@ pub fn status(root: &Path) -> Result<Status> {
 }
 pub fn register(_: &Path) -> Result<()> { bail!("registration disabled") }
 pub fn unregister(_: &Path) -> Result<()> { bail!("unregistration disabled") }
+pub fn preflight_restart(_: &Path) -> Result<()> { bail!("restart disabled") }
 pub fn launch(_: &Path) -> Result<()> { bail!("launch disabled") }
 """
 

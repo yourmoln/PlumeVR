@@ -204,6 +204,8 @@ strings! {
     ProfileConfirm:"This changes video settings. Reconnect the headset for all changes to take effect.","这会更改视频参数。重新连接头显后，所有更改都会生效。","映像設定を変更します。すべての変更は再接続後に反映されます。";
     Saved:"Saved. Reconnect to apply the video settings.","已保存，重新连接头显后生效。","保存しました。再接続すると反映されます。";
     Failed:"Action unavailable","暂时无法操作","操作できません";
+    SessionHint:"Check session.json permissions and version. Back up the file before repairing it.","请检查 session.json 的读取权限和版本。修复前请先备份文件。","session.json の読み取り権限とバージョンを確認し、修復前にバックアップしてください。";
+    RestartCheckHint:"SteamVR is still running. Check driver registrations and unlock any driver manifests before retrying.","SteamVR 仍在运行。请检查驱动注册情况，关闭占用驱动清单文件的程序后再试。","SteamVR は起動中です。ドライバー登録を確認し、マニフェストのロックを解除して再試行してください。";
     FailHint:"Check driver files, SteamVR and folder permissions. Refresh and try again.","请检查驱动文件、SteamVR 状态和目录写入权限，然后刷新重试。","ドライバー、SteamVR、書き込み権限を確認して再試行してください。";
     Retry:"Try again","重试","再試行";
     NotRunning:"Stopped","未启动","停止中";

@@ -28,11 +28,14 @@ python -B runtime/build_driver.py --source ../ALVR --work-dir ../plume-build/dri
 python -B tests/runtime_session.py ../plume-build/runtime --work-dir ../plume-build/checks
 python -B package_windows.py --runtime ../plume-build/runtime --work-dir ../plume-build/panel --out ../plume-build/PlumeVR.zip --load
 python -B tests/windows_package.py ../plume-build/PlumeVR.zip --work-dir ../plume-build/checks
+python -B tests/controller.py ../plume-build/runtime --work-dir ../plume-build/checks
 ```
 
 The driver build can obtain a pinned libclang build from PyPI. See [runtime requirements and options](../runtime/README.md) for using a local DLL and for locating Visual C++ redistributables. Add `--offline` to the two build commands with populated caches. The session test loads the compiled driver in a child process and exercises temporary settings, pairing and write errors. The ZIP test extracts a fresh temporary copy, uses the real CLI and a hidden Win32 window and verifies checksums and intentionally damaged copies. Neither test registers a driver or launches SteamVR. Close SteamVR first to include the offline profile and data path tests.
 
 Only the complete ZIP is portable. Extract it to a stable writable directory before registering the driver. Read [QuickStart.txt](QuickStart.txt). Keep the executable names and folder structure intact. The CLI and panel built by `package_windows.py` are tied to the exact runtime manifest at compile time. Checksums help detect damage or mixed files. These development builds have no publisher signature.
+
+The controller integration test expects the panel dependencies in the Cargo cache and a fresh runtime directory. It substitutes the SteamVR process, URL launcher and configuration location in a private copy. It exercises actual registration code against temporary files, checks that a locked third-party manifest prevents a disruptive restart, and exports metrics from a loopback driver fixture. Use `--report ../plume-build/fixture.json` to keep that synthetic report for testing the [offline viewer](compare.html).
 
 ## Work on the panel
 

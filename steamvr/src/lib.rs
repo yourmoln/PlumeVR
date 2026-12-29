@@ -26,7 +26,7 @@ pub struct Status {
     /// At least one external entry points at this exact driver directory.
     pub registered: bool,
     /// Confirmed ALVR/PlumeVR collisions or duplicate/incompatible self entries.
-    /// Unknown entries are diagnosed separately by register() and launch().
+    /// Registration, restart preflight and launch report unknown entries separately.
     pub conflicts: Vec<PathBuf>,
     /// First configured runtime, only if its local x64 vrserver.exe exists.
     pub runtime: Option<PathBuf>,
@@ -55,6 +55,14 @@ pub fn unregister(root: &Path) -> Result<()> {
     change(root, &platform::registry_folder()?, false, || {
         platform::running(true)
     })
+}
+
+/// Check whether the driver can be relaunched before requesting a shutdown.
+/// This read-only check permits a running SteamVR and never dispatches a URL.
+/// On failure leave the session running. After shutdown, [launch] repeats the
+/// checks against the current files and requires the server to have stopped.
+pub fn preflight_restart(root: &Path) -> Result<()> {
+    preflight_restart_at(root, &platform::registry_folder()?)
 }
 
 /// Request an explicit user launch. Success means the shell accepted the Steam
@@ -100,10 +108,12 @@ fn runtime(path: &Path) -> Result<(Folder, File)> {
     Ok((bin, exe))
 }
 
-#[derive(Default)]
 struct Diagnosis {
     status: Status,
     unknown: Option<anyhow::Error>,
+    // Keep the exact runtime checked for built-in conflicts. Status may report
+    // an absent runtime, while restart preflight and launch require this handle.
+    server: Result<(Folder, File)>,
     // Keep checked manifests stable until commit or shell dispatch.
     manifests: Vec<File>,
 }
@@ -198,7 +208,16 @@ fn check_runtime_drivers(root: &Path, diagnosis: &mut Diagnosis) -> Result<()> {
 }
 
 fn diagnose(root: &Folder, index: &Registry<'_>) -> Result<Diagnosis> {
-    let mut diagnosis = Diagnosis::default();
+    let mut diagnosis = Diagnosis {
+        status: Status::default(),
+        unknown: None,
+        server: index
+            .runtime
+            .as_deref()
+            .context("missing SteamVR runtime")
+            .and_then(|path| runtime(path).context("invalid SteamVR runtime")),
+        manifests: Vec::new(),
+    };
     for path in &index.drivers {
         if root.matches(path)? {
             let state = &mut diagnosis.status;
@@ -212,7 +231,7 @@ fn diagnose(root: &Folder, index: &Registry<'_>) -> Result<Diagnosis> {
             diagnosis.inspect_other(path);
         }
     }
-    if let Some(path) = index.runtime.as_ref().filter(|path| runtime(path).is_ok()) {
+    if let Some(path) = index.runtime.as_ref().filter(|_| diagnosis.server.is_ok()) {
         check_runtime_drivers(path, &mut diagnosis)?;
         diagnosis.status.runtime = Some(path.clone());
     }
@@ -288,12 +307,25 @@ fn change(
     transaction::replace(&folder, &file, &bytes, &output)
 }
 
+fn preflight_restart_at(root: &Path, config: &Path) -> Result<()> {
+    with_launch_files(root, config, || Ok(()))
+}
+
 fn launch_checked(
     root: &Path,
     config: &Path,
     running: impl FnOnce() -> Result<bool>,
     dispatch: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
+    with_launch_files(root, config, || {
+        ensure!(!running()?, "SteamVR is already running");
+        dispatch()
+    })
+}
+
+// Keep the registry, manifests and binaries open through the callback. Preflight
+// releases them on return, so it cannot interfere with an orderly shutdown.
+fn with_launch_files(root: &Path, config: &Path, ready: impl FnOnce() -> Result<()>) -> Result<()> {
     let driver = Driver::open(root)?;
     let folder = Folder::open(config)?;
     let file = folder.file(REGISTRY, false)?;
@@ -308,8 +340,6 @@ fn launch_checked(
     let _binary = driver
         .binary()
         .context("PlumeVR OpenVR driver is incomplete")?;
-    let runtime_root = index.runtime.context("missing SteamVR runtime")?;
-    let _server = runtime(&runtime_root).context("invalid SteamVR runtime")?;
-    ensure!(!running()?, "SteamVR is already running");
-    dispatch()
+    let _server = diagnosis.server?;
+    ready()
 }

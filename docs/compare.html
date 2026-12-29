@@ -132,6 +132,8 @@ encode:['编码中位数 (ms)','エンコード中央値 (ms)','Median encode (m
 lost:['最高丢包数 / 秒','最大ロス / 秒','Max loss / s'],bitrate:['码率中位数 (Mbps)','ビットレート中央値 (Mbps)','Median rate (Mbps)'],
 bad:['文件无效，请选择 plumevr.performance.v1 报告。','plumevr.performance.v1 レポートを選択してください。','Select a valid plumevr.performance.v1 report.'],
 missing:['部分画面参数缺失，请手动核对。','一部の映像情報が不足しています。設定を確認してください。','Some picture fields are missing. Check settings manually.'],
+switched:['单次采样期间传输方式或 NVENC 输入发生过变化，请检查是否触发回退。','測定中に転送方式または NVENC 入力が変化しました。フォールバックの有無を確認してください。','The transport or NVENC input changed during a capture. Check for a fallback.'],
+samePath:['两份报告记录的传输方式与 NVENC 输入相同。若在测试开关，请先确认新设置已生效。','両方のレポートで転送方式と NVENC 入力が同じです。オプションを比較する場合は設定が反映されたか確認してください。','Both captures report the same transport and NVENC input. If testing a switch, check that it took effect.'],
 changed:['画面参数不同或中途有变化，不能单独归因于传输或编码优化。','映像条件が異なるか途中で変化しています。転送やエンコードだけの効果は判断できません。','Picture settings differ or changed during a run. These results cannot isolate transport or encoder effects.'],
 tooFew:['有效采样少于 30 次或有空缺，建议延长采样并重测。','有効な測定が 30 件未満、または欠測があります。測定時間を延ばして再試行してください。','Fewer than 30 valid samples or some samples missing. Repeat with a longer capture.'],
 unknown:['未知','不明','Unknown'],plain:['逐包','個別','Individual'],group:['分组上限','最大グループ','Group limit'],direct:['直传','直接入力','Direct'],copy:['复制','コピー','Copy'],
@@ -220,6 +222,9 @@ function refresh(){
  const warnings=[];
  if(all.some(p=>!p||!p.known))warnings.push(t('missing'));
  if(new Set(all.filter(Boolean).map(p=>p.picture)).size>1)warnings.push(t('changed'));
+ const modes=paths=>new Set(paths.filter(Boolean).map(p=>JSON.stringify([p.udp,p.nv])));
+ if(active.some(r=>modes(r.paths).size>1))warnings.push(t('switched'));
+ else if(active.length===2&&all.every(p=>p&&p.udp!==null&&p.nv!=='Unknown')&&modes(all).size===1)warnings.push(t('samePath'));
  if(active.some(r=>r.valid.length<30||r.valid.length!==r.points.length))warnings.push(t('tooFew'));
  $('warning').hidden=!warnings.length;
  $('warning').textContent=warnings.join(' ');

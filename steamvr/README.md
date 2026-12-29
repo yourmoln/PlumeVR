@@ -1,7 +1,7 @@
 # PlumeVR SteamVR integration
 
 `stream-steamvr` is the Windows x64 library used by the PlumeVR panel and CLI.
-Its four synchronous functions take the absolute directory containing
+Its five synchronous functions take the absolute directory containing
 `driver.vrdrivermanifest`. The caller supplies a trusted, verified PlumeVR
 package. The upstream driver name stays `alvr_server` for ALVR v20.14.1.
 
@@ -10,6 +10,7 @@ package. The upstream driver name stays `alvr_server` for ALVR v20.14.1.
 | `status(root)` | Reads the configured runtime, registration, conflicting paths and a recent `vrserver.exe` snapshot. A missing OpenVR registry yields an empty registration and runtime. |
 | `register(root)` | Checks the manifest and local x64 driver DLL. Appends the directory once and preserves unrelated entries in order. |
 | `unregister(root)` | Removes only entries for this directory. It still works if the DLL is missing or another ALVR installation conflicts. The managed manifest must remain in place. |
+| `preflight_restart(root)` | Performs the read-only launch checks while SteamVR is still running. It neither queries process state nor opens a Steam URL. |
 | `launch(root)` | On an explicit user action, rechecks registration, runtime and process state, then asks `ShellExecuteW` to open `steam://rungameid/250820`. |
 
 Call these functions off the paint or streaming thread. A status query reuses
@@ -17,6 +18,19 @@ the process-name snapshot for up to one second. Mutations and launch take a
 fresh snapshot. The library never terminates processes. A successful launch
 means Windows accepted the URL. Check `status(root)?.running` later to observe
 the server.
+
+## Restart sequence
+
+1. Call `preflight_restart(root)?` immediately before sending `RestartSteamvr`.
+   It checks the current registration, other driver identities, the PlumeVR
+   manifest and DLL, and the active runtime's x64 `vrserver.exe`. If it fails,
+   leave the current session running and display the error. An empty
+   `Status.conflicts` alone cannot establish that every driver was readable.
+2. After a successful check, request shutdown through the active driver and
+   wait for the server to exit. Preflight holds no handles after it returns.
+3. Call `launch(root)`. It reads the files again and checks that SteamVR has
+   stopped before dispatch. Files can change during shutdown, so handle a
+   launch error even after a successful preflight.
 
 ## Registration and recovery
 
@@ -49,11 +63,12 @@ backup pruning. No registration operation edits the SteamVR installation.
   by their manifest, `runtime-manifest.json` and x64 ALVR driver DLL. These
   checks also cover SteamVR's built-in driver tree.
 - A missing local drive, directory or driver manifest is skipped and its
-  registration preserved. Status, registration and launch each check again
-  in case the driver has returned.
+  registration preserved. Status, registration, restart preflight and launch
+  each check again in case the driver has returned.
 - An existing unreadable, malformed or unsafe driver path has unknown identity.
-  It stays out of `conflicts`. Registration and launch return a separate error
-  identifying the path because a competing ALVR driver cannot be ruled out.
+  It stays out of `conflicts`. Registration, restart preflight and launch
+  return an error identifying the path because a competing ALVR driver
+  cannot be ruled out.
   The caller can still unregister its own driver.
 - File handles protect the checked registry, manifests and managed driver DLL during
   dispatch. Steam starts asynchronously and can read files after those handles
@@ -64,5 +79,8 @@ backup pruning. No registration operation edits the SteamVR installation.
 Run `cargo test --offline --locked` and
 `cargo clippy --offline --locked --all-targets -- -D warnings` from this crate.
 The tests use private temporary directories and an injected launch callback.
+Restart tests use real Windows file sharing modes to exercise a locked
+third-party manifest and binaries open for reading. They also change files
+between preflight and launch to verify that stale results cannot authorize a launch.
 The process snapshot test is read-only. No test opens the real path registry,
 loads a driver, or dispatches a Steam URL.

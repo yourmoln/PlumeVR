@@ -87,6 +87,10 @@ impl Fixture {
         change(&self.root, &self.config, add, || Ok(false))
     }
 
+    fn preflight(&self) -> Result<()> {
+        preflight_restart_at(&self.root, &self.config)
+    }
+
     fn blocked(&self) -> anyhow::Error {
         launch_checked(
             &self.root,
@@ -724,6 +728,12 @@ fn second_package_with_renamed_manifest_is_still_a_conflict() -> Result<()> {
             .contains("second-install")
     );
     assert!(f.blocked().to_string().contains("second-install"));
+    assert!(
+        f.preflight()
+            .unwrap_err()
+            .to_string()
+            .contains("second-install")
+    );
     assert_eq!(f.read(), original);
     f.change(false)?;
     assert_eq!(Registry::parse(&f.read())?.drivers, [other.clone()]);
@@ -801,5 +811,168 @@ fn foreign_manifest_is_read_only_and_rechecked_on_each_launch() -> Result<()> {
     fs::write(&file, br#"{"name":"alvr_server"}"#)?;
     assert!(f.blocked().to_string().contains("controller"));
     assert_eq!(f.status()?.conflicts, [other]);
+    Ok(())
+}
+
+#[test]
+fn restart_preflight_allows_active_server_and_leaves_files_unchanged() -> Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    let f = Fixture::new();
+    let tracker = f.base.join("tracker");
+    driver(&tracker, "hands");
+    f.write(json!([tracker, f.root, f.base.join("removed")]));
+    let before = f.read();
+    let marker = f.root.join("plume-launch.json");
+    assert!(inspect(&f.root, &f.config, true)?.running);
+    // Simulate binaries in use, without starting an executable or loading a DLL.
+    let open = |path: PathBuf| {
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(path)
+    };
+    let _server = open(f.runtime.join("bin/win64/vrserver.exe"))?;
+    let _driver = open(f.root.join("bin/win64/driver_alvr_server.dll"))?;
+    f.preflight()?;
+    let err = launch_checked(
+        &f.root,
+        &f.config,
+        || Ok(true),
+        || panic!("already running"),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("already running"));
+    assert_eq!(before, f.read());
+    assert_eq!(fs::read_dir(&f.config)?.count(), 1);
+    assert!(!marker.exists());
+    Ok(())
+}
+
+#[test]
+fn restart_preflight_catches_locked_or_malformed_driver_before_shutdown() -> Result<()> {
+    let f = Fixture::new();
+    let tracker = f.base.join("tracker");
+    driver(&tracker, "hands");
+    f.write(json!([f.root, tracker]));
+    let file = tracker.join(MANIFEST);
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&file)?;
+    let state = inspect(&f.root, &f.config, true)?;
+    assert!(state.running && state.registered && state.conflicts.is_empty());
+    let err = f.preflight().unwrap_err().to_string();
+    assert!(err.contains("unknown") && err.contains("tracker"));
+    assert_eq!(f.blocked().to_string(), err);
+    drop(lock);
+    f.preflight()?;
+    fs::write(&file, b"bad json")?;
+    assert!(f.preflight().unwrap_err().to_string().contains("unknown"));
+    Ok(())
+}
+
+#[test]
+fn restart_preflight_checks_registration_and_every_driver_source() -> Result<()> {
+    let f = Fixture::new();
+    assert!(
+        f.preflight()
+            .unwrap_err()
+            .to_string()
+            .contains("not registered")
+    );
+    f.write(json!([f.root, f.root]));
+    assert!(f.preflight().unwrap_err().to_string().contains("duplicate"));
+    let other = f.base.join("alternative");
+    driver(&other, DRIVER);
+    f.write(json!([other, f.root]));
+    assert!(
+        f.preflight()
+            .unwrap_err()
+            .to_string()
+            .contains("alternative")
+    );
+    f.write(json!([f.root]));
+    f.preflight()?;
+    let bundled = f.runtime.join("drivers/copied");
+    driver(&bundled, "ALVR_SERVER");
+    assert!(f.preflight().unwrap_err().to_string().contains("copied"));
+    fs::write(bundled.join(MANIFEST), br#"{"name":"hands"}"#)?;
+    f.preflight()?;
+    fs::write(f.root.join(MANIFEST), br#"{"name":"wrong"}"#)?;
+    assert!(f.preflight().is_err());
+    fs::write(f.root.join(MANIFEST), br#"{"name":"alvr_server"}"#)?;
+    fs::write(f.file(), b"bad json")?;
+    assert!(
+        f.preflight()
+            .unwrap_err()
+            .to_string()
+            .contains("invalid openvrpaths")
+    );
+    fs::remove_file(f.file())?;
+    assert!(f.preflight().is_err());
+    assert!(!f.file().exists());
+    Ok(())
+}
+
+#[test]
+fn restart_preflight_requires_nonempty_driver_and_active_runtime() -> Result<()> {
+    let f = Fixture::new();
+    f.write(json!([f.root]));
+    for file in [
+        f.root.join("bin/win64/driver_alvr_server.dll"),
+        f.runtime.join("bin/win64/vrserver.exe"),
+    ] {
+        f.preflight()?;
+        fs::write(&file, [])?;
+        assert_eq!(
+            f.preflight().unwrap_err().to_string(),
+            f.blocked().to_string()
+        );
+        fs::remove_file(&file)?;
+        assert_eq!(
+            f.preflight().unwrap_err().to_string(),
+            f.blocked().to_string()
+        );
+        fs::write(&file, b"fixture")?;
+    }
+    for entries in [json!([]), json!([f.base.join("absent"), f.runtime])] {
+        let registry = json!({"external_drivers":[f.root], "runtime":entries});
+        fs::write(f.file(), serde_json::to_vec(&registry)?)?;
+        assert!(
+            f.preflight()
+                .unwrap_err()
+                .to_string()
+                .contains("SteamVR runtime")
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn restart_launch_reopens_every_file_after_successful_preflight() -> Result<()> {
+    let f = Fixture::new();
+    let tracker = f.base.join("tracker");
+    driver(&tracker, "hands");
+    f.write(json!([tracker, f.root]));
+    f.preflight()?;
+    fs::write(tracker.join(MANIFEST), br#"{"name":"alvr_server"}"#)?;
+    assert!(f.blocked().to_string().contains("tracker"));
+    f.write(json!([f.root]));
+    f.preflight()?;
+    f.write(json!([]));
+    assert!(f.blocked().to_string().contains("not registered"));
+    f.write(json!([f.root]));
+    f.preflight()?;
+    let exe = f.runtime.join("bin/win64/vrserver.exe");
+    fs::remove_file(&exe)?;
+    assert!(f.blocked().to_string().contains("invalid SteamVR runtime"));
+    fs::write(exe, b"new server")?;
+    f.preflight()?;
+    let dll = f.root.join("bin/win64/driver_alvr_server.dll");
+    fs::remove_file(&dll)?;
+    assert!(f.blocked().to_string().contains("incomplete"));
+    fs::write(dll, b"new driver")?;
+    f.preflight()?;
+    f.expect_launch()?;
     Ok(())
 }

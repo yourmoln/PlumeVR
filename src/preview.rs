@@ -133,6 +133,12 @@ pub fn render(dir: &Path, scale: f32) -> Result<()> {
         p.update(s.clone(), false);
         p.go(Key::Home);
         draw("restart", &p, false)?;
+        p.error(Key::RestartCheckHint);
+        draw("restart-check", &p, false)?;
+        p.click(Action::Cancel);
+        p.error(Key::SessionHint);
+        draw("session-error", &p, false)?;
+        p.click(Action::Cancel);
         s.restart = false;
         s.devices[0].connection_state = "Streaming".into();
         s.video = Video::from_session(&balanced, Some(&base["session_settings"]["video"]));

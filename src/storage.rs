@@ -29,6 +29,16 @@ pub fn atomic(path: &Path, data: &Value, replace: bool) -> Result<()> {
     use windows_sys::Win32::Storage::FileSystem::{
         MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
     };
+    // std::fs handles long paths, but the raw Win32 rename below also needs
+    // an extended path. Resolve only the directory. The file may be new, and
+    // a replacement must keep targeting that directory entry.
+    let parent = path.parent().context("State path has no directory")?;
+    let name = path.file_name().context("State path has no filename")?;
+    ensure!(
+        !name.encode_wide().any(|u| u == 0),
+        "Invalid state filename"
+    );
+    let path = fs::canonicalize(parent)?.join(name);
     let temp = path.with_extension(format!("{}.new", std::process::id()));
     let mut file = OpenOptions::new()
         .write(true)
@@ -48,7 +58,7 @@ pub fn atomic(path: &Path, data: &Value, replace: bool) -> Result<()> {
                 0
             };
         // The buffers are NUL-terminated, owned for the duration of the call.
-        if unsafe { MoveFileExW(wide(&temp).as_ptr(), wide(path).as_ptr(), flags) } == 0 {
+        if unsafe { MoveFileExW(wide(&temp).as_ptr(), wide(&path).as_ptr(), flags) } == 0 {
             return Err(std::io::Error::last_os_error().into());
         }
         Ok(())
@@ -142,6 +152,29 @@ pub(crate) mod tests {
             fs::read_to_string(root.join("session.json")).unwrap(),
             "broken"
         );
+    }
+    #[test]
+    fn launch_and_session_in_deep_unicode_directories() {
+        use std::os::windows::ffi::OsStrExt;
+        let dir = Scratch::new();
+        for length in [239, 244, 320] {
+            let mut base = dir.0.clone();
+            while base.as_os_str().encode_wide().count() + 100 < length {
+                base.push("測".repeat(60));
+            }
+            let n = base.as_os_str().encode_wide().count();
+            base.push("羽".repeat(length.saturating_sub(n + 1).max(1)));
+            fs::create_dir_all(&base).unwrap();
+            let initial = session(&base).unwrap();
+            commit_session(&base, &initial, &initial).unwrap();
+            assert_eq!(session(&base).unwrap(), initial);
+            let marker = base.join("plume-launch.json");
+            atomic(&marker, &Value::from(1), true).unwrap();
+            assert!(atomic(&marker, &Value::from(2), false).is_err());
+            assert_eq!(json(&marker).unwrap(), Some(Value::from(1)));
+            atomic(&marker, &Value::from(3), true).unwrap();
+            assert_eq!(json(&marker).unwrap(), Some(Value::from(3)));
+        }
     }
     #[test]
     fn exclusive_writers() {

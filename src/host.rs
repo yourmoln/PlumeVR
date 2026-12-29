@@ -305,6 +305,21 @@ impl Flag {
     }
 }
 
+#[derive(Debug)]
+pub(crate) enum Check {
+    Session,
+    Restart,
+}
+
+impl std::fmt::Display for Check {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Session => "Could not read the PlumeVR session",
+            Self::Restart => "SteamVR was left running because the restart check failed",
+        })
+    }
+}
+
 pub struct Host {
     root: PathBuf,
     api: Api,
@@ -319,7 +334,7 @@ impl Host {
             root.is_dir() && root.is_absolute(),
             "Use an absolute driver directory"
         );
-        let session = storage::session(&root)?;
+        let session = storage::session(&root).context(Check::Session)?;
         let port = u16::try_from(
             session["session_settings"]["connection"]["web_server_port"]
                 .as_u64()
@@ -542,6 +557,11 @@ impl Host {
                     "Exit SteamVR manually, then launch it from PlumeVR"
                 );
                 let restart = matches!(action, Command::Restart);
+                if restart {
+                    // Check the launch prerequisites while the old session is
+                    // still live. The launcher rechecks after it shuts down.
+                    vr::preflight_restart(&self.root).context(Check::Restart)?;
+                }
                 self.api.command(json!(if restart {
                     "RestartSteamvr"
                 } else {

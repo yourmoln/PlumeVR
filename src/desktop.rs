@@ -4,7 +4,7 @@
 use crate::{
     art,
     drawing::{Dib, wide},
-    host::{Command, Host, State, directory},
+    host::{Check, Command, Host, State, directory},
     locale::{Key, Language},
     panel::{Action, Dialog, Effect, H, Hit, Panel, W},
 };
@@ -170,7 +170,11 @@ impl Desktop {
                 }
                 Err(err) => {
                     eprintln!("{err:#}");
-                    self.panel.error(Key::FailHint);
+                    self.panel.error(match err.downcast_ref::<Check>() {
+                        Some(Check::Session) => Key::SessionHint,
+                        Some(Check::Restart) => Key::RestartCheckHint,
+                        None => Key::FailHint,
+                    });
                     self.invalidate(h);
                 }
             }
