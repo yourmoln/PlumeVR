@@ -65,7 +65,7 @@ The last three commands use x64 MSVC and a Windows SDK. Run from x64 Developer P
 
 ## Observations and limits
 
-An additional [balanced-resolution comparison](tests/scale) measures local DXGI usage in separate copy and direct processes. It checks 3712×1856 stereo input, 2176×960 FFR output, picture bytes and encoder output. Its default command only builds the experiment. Hardware measurements require an idle RTX 3080 with sufficient headroom and an explicit request.
+The [four-profile comparison](tests/scale) measures DXGI process memory while rendering synthetic stereo frames through FFR and NVENC. It builds without using the GPU by default. Hardware runs require an explicit request and an RTX 3080 with sufficient headroom. Use the [measurements](../docs/MEASUREMENTS.md#nvenc-input-and-process-local-vram) and [CSV](../docs/data/nvenc.csv) to compare paths within a profile. The 96-frame runs saved 6.375 MiB on Lite, 8.500 MiB on Balanced and 11.250 MiB on both New session and Quality. Capture bytes matched within each profile. The longer default H.264 test identified substantial allocation after frame eight, so use the final 64 frames for the later memory comparison.
 
 One Windows x64 run used an RTX 3080 10 GiB, driver 617.14, MSVC 14.44 and Windows SDK 10.0.26100.0. The hardware probe used the pinned NVENC 12.0 API header. The stock capture matched the patched copy and direct captures for **80 synthetic frames**. Ten cases each had eight frames, with H.264 P1 and HEVC P3, single and quarter-resolution passes, FFR off and on, plus two HEVC cases with color correction. The renderer produced 320×192 directly or 384×192 from a 640×384 composition. Requests changed rates on frames 0, 2 and 5, and requested another IDR on frame 4. All 16 recovery or eligibility cases passed. The comparison included the host C++ mode callback using a local stub. The full Rust driver, concurrent compositor scheduling, real headset behavior, other drivers and sustained latency remain untested.
 
@@ -79,4 +79,6 @@ For the [square-eye fixture](../profiles/tools/verify.rs) and [template FFR sett
 | Balanced | 2176×960 | 7.97 | 26.28 |
 | Quality | 2560×1120 | 10.94 | 35.07 |
 
-In the separate timestamp probe, median copy times at 2176×960, 2560×1120 and 3712×1856 were 26.592, 35.712 and 81.504 microseconds respectively. There were outliers over 1 ms. The largest sampled process-local usage across these tests was 65,409,024 bytes. Actual view aspect ratio, driver allocations, sharing, caching and compression affect memory use. These are logical texture estimates. The lifetime fixes shorten ownership and have no guaranteed steady-state VRAM savings.
+The table above estimates logical texture sizes. Actual view aspect ratio, driver allocations, sharing, caching and compression affect memory use. The lifetime fixes shorten ownership and have no guaranteed steady-state VRAM savings.
+
+In the separate timestamp probe, median copy times at 2176×960, 2560×1120 and 3712×1856 were 26.592, 35.712 and 81.504 microseconds respectively. There were outliers over 1 ms. The largest sampled process-local usage in that probe was 65,409,024 bytes. These timings cover the copy operation alone.

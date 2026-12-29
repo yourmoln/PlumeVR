@@ -43,6 +43,13 @@ td,th{border-bottom:1px solid var(--line);padding:10px 5px;font-weight:500}
 tr:last-child td{border:0}
 th{color:var(--dim);font-size:13px}
 td:first-child,th:first-child{text-align:left}
+.gpu td{font-variant-numeric:tabular-nums;white-space:nowrap}
+.gpu th[scope=row]{font-size:inherit;color:var(--ink);font-weight:600}
+.gpu th small{display:block;font-size:12px;font-weight:400;line-height:1.5}
+.gpu .good{font-weight:700}
+.gpu tbody tr:last-child th{border-bottom:0}
+.gpu+.desc{margin-top:5px}
+@media(max-width:430px){.gpu th small{font-size:11px}.gpu th:first-child{width:34%}.gpu td{letter-spacing:-.25px}}
 input{font:inherit;width:100%;font-size:13px;min-width:0;display:block;margin-top:12px}
 input::file-selector-button{min-height:42px;padding:8px 12px;margin-right:10px;border:1px solid var(--line);border-radius:10px;background:var(--wash);color:var(--primary);cursor:pointer;font:inherit;font-weight:600}
 .status{font-size:13px;overflow-wrap:anywhere;white-space:pre-line}
@@ -69,12 +76,22 @@ canvas{width:100%;height:215px;margin:10px 0 0;display:block}
 <p class="desc" data-i="method"></p>
 <p class="banner" data-i="fallback"></p>
 </article>
+<article>
+<div class="head"><h2 id="gpu-title" data-i="gpuTitle"></h2><label class="choose"><small data-i="gpuWindow"></small><select id="gpu-window"><option value="late" data-i="late"></option><option value="early" data-i="early"></option></select></label></div>
+<p class="dim" data-i="gpuScope"></p>
+<table class="gpu" aria-labelledby="gpu-title">
+<thead><tr><th scope="col" data-i="preset"></th><th scope="col" data-i="copyMode"></th><th scope="col" data-i="directMode"></th><th scope="col" data-i="saved"></th></tr></thead>
+<tbody id="gpu-rows"></tbody>
+</table>
+<p class="desc" id="gpu-window-note" aria-live="polite"></p>
+<p class="dim" data-i="gpuLimits"></p>
+</article>
 <div class="grid">
 <article><h2 data-i="rx"></h2><div class="value good">−66.1%</div><p data-i="rxnote"></p><p class="dim" data-i="rxlim"></p></article>
 <article><h2 data-i="idle"></h2><div class="value">17.14 MiB</div><p data-i="idlenote"></p><p class="dim" data-i="idlelim"></p></article>
 </div>
 <article><h2 data-i="feedback"></h2><p data-i="history"></p><p class="dim" data-i="historyLimit"></p></article>
-<article><h2 data-i="picture"></h2><p data-i="same"></p><p data-i="surface"></p><p class="dim" data-i="limits"></p></article>
+<article><h2 data-i="picture"></h2><p data-i="same"></p><p class="dim" data-i="limits"></p></article>
 <article><h2 data-i="first"></h2><p data-i="steps"></p><p data-i="unsigned" class="dim"></p></article>
 </section>
 <section id="reports" hidden>
@@ -111,12 +128,27 @@ rxlim:['仅 Windows 回环。Quest 上的功耗、帧率和温度尚未验证。
 idle:['面板待机工作集','パネルの待機時ワーキングセット','Idle panel working set'],
 idlenote:['六次隐藏窗口测试的中位数。私有内存中位数为 5.55 MiB。预热后各观察约 4 秒，CPU 计时器未记录增量。','非表示での 6 回の中央値。プライベートバイトは中央値 5.55 MiB。各回の準備後、約 4 秒間の CPU 時間に計測可能な増加はありませんでした。','Median of six hidden starts. Median private bytes were 5.55 MiB. The CPU timer showed no measurable increase in each four-second post-warm-up window.'],
 idlelim:['不含游戏、SteamVR、驱动和实时采样。可关闭面板继续串流。','ゲーム、SteamVR、ドライバーと配信時の監視は対象外です。配信中にパネルを終了できます。','Excludes game, SteamVR, driver and live polling. The panel can exit during play.'],
-picture:['画面一致性与显存','映像の一致と VRAM','Image checks and VRAM'],
+gpuTitle:['渲染和 NVENC 显存 · MiB','描画と NVENC の VRAM · MiB','Renderer and NVENC VRAM · MiB'],
+gpuWindow:['采样区间','測定区間','Sample window'],
+early:['第 3–8 帧','3〜8 フレーム目','Frames 3–8'],
+late:['第 33–96 帧','33〜96 フレーム目','Frames 33–96'],
+gpuScope:['RTX 3080 · 双眼离屏合成和固定注视点编码。每行只改变 NVENC 输入方式，读数为进程本地显存中位数。','RTX 3080 で両眼の映像を画面外で合成し、固定フォービエーションを適用。行ごとに NVENC の入力方式だけを変え、ローカル VRAM の中央値を比較しました。','RTX 3080 · Off-screen stereo composition with fixed foveated encoding. Each row compares median process-local VRAM with only the NVENC input path changed.'],
+preset:['配置','設定','Profile'],
+copyMode:['标准复制','コピー','Copy'],
+directMode:['直传','直接入力','Direct'],
+saved:['节省','削減','Saved'],
+originalProfile:['新会话默认','初期設定','New session'],
+liteProfile:['轻量','軽量','Lite'],
+balancedProfile:['均衡','バランス','Balanced'],
+qualityProfile:['高画质','高画質','Quality'],
+lateNote:['每组 96 帧，取最后 64 帧。正反顺序结果一致。同一配置下，复制和直传的编码输出逐字节相同。','各 96 フレームのうち最後の 64 フレームを集計。順序を逆にしても差は同じで、同じ設定の出力はバイト単位で一致しました。','Last 64 frames of 96. Reversing the order gave the same savings. Encoded output matched byte for byte within each profile.'],
+earlyNote:['独立的 8 帧短测。启动时显存还在增长，尤其是默认 H.264 配置。切换到第 33–96 帧可查看后续占用。','別の 8 フレームの短いテストです。起動直後は特に初期設定の H.264 で VRAM が増え続けます。後半の値は 33〜96 フレーム目で確認できます。','Separate eight-frame tests. VRAM was still growing at startup, especially with default H.264. Switch to frames 33–96 for later usage.'],
+gpuLimits:['直传默认关闭。共享显存有波动。采用方形单眼模拟，实际协商尺寸会变化。此测试不含游戏和 SteamVR，不能推算帧率。','直接入力は初期設定で無効です。共有メモリにはばらつきがあります。片眼を正方形と仮定しており、実際の解像度は異なります。ゲームと SteamVR は含まず、FPS は評価していません。','Direct input is off by default. Shared memory varied. The test assumes square eye images. Negotiated sizes can differ. It excludes SteamVR and the game and does not measure FPS.'],
+picture:['画面一致性','映像の一致','Image consistency'],
 feedback:['延迟反馈中断时的内存','遅延フィードバックが途絶えた場合','Memory during feedback outages'],
 history:['模拟 90 Hz 持续一小时没有有效反馈时，原版为 324,000 条待匹配记录预留了 12 MiB。PlumeVR 只保留最近 4,096 条，占 96 KiB。两种实现的 40,000 次常规码率和帧率决策完全一致。','90 Hz で 1 時間有効なフィードバックがない状況を模擬したところ、従来版は 324,000 件で 12 MiB を確保。PlumeVR は直近 4,096 件で 96 KiB でした。通常時のビットレートとフレームレートの判断は 40,000 回すべて一致しました。','Simulating one hour at 90 Hz with no usable feedback left 324,000 pending records and 12 MiB of reserved storage in the reference. PlumeVR retained the latest 4,096 records in 96 KiB. All 40,000 regular rate-control decisions matched.'],
 historyLimit:['这里只统计时间戳和字节数队列。正常串流时不会固定节省这部分内存。','タイムスタンプとバイト数のキューのみの比較です。通常のメモリ削減量は異なります。','Only timestamp and byte-count storage is measured. These savings apply to a prolonged outage.'],
 same:['RTX 3080 的实际渲染和 NVENC 测试中，10 组共 80 帧合成画面的原版、标准复制和实验直传输出逐字节相同，覆盖 H.264 与 HEVC。另有 16 项回退和适用条件测试通过。','RTX 3080 の実レンダラーと NVENC を使い、H.264 と HEVC で合成映像 10 組 80 フレームを検証。従来版、標準コピー、試験的な直接入力の出力がバイト単位で一致し、フォールバックと適用条件の 16 項目も通過しました。','The RTX 3080 renderer and NVENC produced byte-identical output across stock, copy and direct paths in 10 synthetic cases totaling 80 frames with H.264 and HEVC. Sixteen eligibility and fallback cases passed.'],
-surface:['直传默认关闭。以 2176 × 960 的四字节纹理为例，理论上可省一次复制及 7.97 MiB 纹理负载。驱动分配、缓存和头显协商尺寸都会影响整机实际显存。','直接入力は初期設定では無効です。2176 × 960 の 4 バイトテクスチャなら、理論上はコピー 1 回と 7.97 MiB 分のデータが不要になります。実際の VRAM はドライバーやキャッシュ、映像サイズによります。','Direct input is off by default. For a four-byte 2176 × 960 texture it can eliminate one copy and a logical 7.97 MiB texture. Actual VRAM depends on allocation, caching and negotiated size.'],
 limits:['这组一致性检查使用 320 × 192 和 384 × 192 小画面。真实游戏、长时间运行及无线头显还需验证。','一致の検証には 320 × 192 と 384 × 192 の小さな映像を使用しました。実際のゲーム、長時間の使用、無線ヘッドセットは未検証です。','This consistency test uses small 320 × 192 and 384 × 192 outputs. Games, long sessions and wireless headsets remain unverified.'],
 first:['首次试用','初回の確認','First headset session'],
 steps:['先运行一次 SteamVR 并完全退出。完整解压到可写目录，双击 PlumeVR.exe 注册驱动并启动 SteamVR。头显先用 ALVR v20.14.1 或单独的 PlumeVR 测试客户端。核对主机名后配对，按提示重启。先保持原画与标准输入，再一次只改一项。','SteamVR を一度起動して終了。書き込み可能なフォルダーに展開して PlumeVR.exe からドライバーを登録し、SteamVR を起動します。ヘッドセットでは ALVR v20.14.1 または PlumeVR テスト版を一つだけ開き、ホスト名を確認してペアリングします。オリジナル映像と標準入力で始め、一つずつ変更してください。','Start SteamVR once and exit it. Extract to a writable folder. Open PlumeVR.exe, register the driver and start SteamVR. Open ALVR v20.14.1 or the PlumeVR test app on the headset, check the hostname, pair and restart when prompted. Start with Original and Standard input. Change one setting at a time.'],
@@ -164,6 +196,28 @@ function bench(){
    add(row,'span','',format(value,i?4:0));
   }
  }
+}
+// Full-precision process medians in MiB. Each row stores copy, direct for
+// the independent stereo and stability processes from docs/data/nvenc.csv.
+const vram=[
+ ['originalProfile','H.264','2560×1120',176.9609375,165.7109375,241.5546875,230.3046875],
+ ['liteProfile','H.264','1856×800',101.97265625,95.59765625,106.34765625,99.97265625],
+ ['balancedProfile','HEVC','2176×960',125.296875,116.796875,128.296875,119.796875],
+ ['qualityProfile','HEVC','2560×1120',162.09375,150.84375,166.28125,155.03125]
+];
+function gpuTable(){
+ const key=$('gpu-window').value,offset=key==='late'?5:3;
+ const body=$('gpu-rows');
+ body.replaceChildren();
+ for(const item of vram){
+  const row=add(body,'tr'),name=add(row,'th','',t(item[0]));
+  name.scope='row';
+  add(name,'small','',item[1]+' · '+item[2]);
+  const a=item[offset],b=item[offset+1];
+  add(row,'td','',format(a,3));add(row,'td','',format(b,3));
+  add(row,'td','good',format(a-b,3));
+ }
+ $('gpu-window-note').textContent=t(key+'Note');
 }
 const numeric=x=>Number.isFinite(x)&&x>=0&&x<=1e9;
 const summaryFields=['client_fps','server_fps','video_mbits_per_sec','total_latency_ms','network_latency_ms','encode_latency_ms','decode_latency_ms','packets_lost_per_sec'];
@@ -287,10 +341,11 @@ function translate(){
  document.title='PlumeVR · '+t('title');
  for(const el of document.querySelectorAll('[data-i]'))el.textContent=t(el.dataset.i);
  $('plot').setAttribute('aria-label',t('latency')+' · '+t('gap'));
- bench();refresh();
+ bench();gpuTable();refresh();
 }
 $('lang').onchange=()=>{lang=['zh','ja','en'].indexOf($('lang').value);translate()};
 $('rate').onchange=bench;
+$('gpu-window').onchange=gpuTable;
 for(const id of ['lab','ab'])$(id).onclick=()=>{
  $('lab').setAttribute('aria-pressed',String(id==='lab'));$('ab').setAttribute('aria-pressed',String(id==='ab'));
  document.querySelector('[data-i="subtitle"]').hidden=id!=='lab';

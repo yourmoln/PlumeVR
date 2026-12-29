@@ -1,6 +1,7 @@
 #pragma once
 
-// Standalone HEVC fixture adapted from ../probe.cpp for a single fresh process.
+// Standalone NVENC fixture adapted from ../probe.cpp for a single fresh process.
+#include "test_profile.h"
 #include "FrameRender.h"
 #include "VideoEncoderNVENC.h"
 #include "alvr_server/IDRScheduler.h"
@@ -80,13 +81,16 @@ static int calls, outputs, frame;
 
 FfiDynamicEncoderParams (*GetDynamicEncoderParams)() = []() -> FfiDynamicEncoderParams {
     ++calls;
-    if (frame == 0 || frame == 5) return {1, 65'000'000, 90.f};
-    if (frame == 2) return {1, 55'000'000, 90.f};
+    if (frame == 0 || (test_profile::variable && frame == 5))
+        return {1, test_profile::mbps * 1'000'000ULL, float(test_profile::hz)};
+    if (test_profile::variable && frame == 2)
+        return {1, (test_profile::mbps - 10) * 1'000'000ULL, float(test_profile::hz)};
     return {};
 };
 void (*SetVideoConfigNals)(const unsigned char*, int, int) = [](const unsigned char* data,
                                                                int len, int type) {
-    REQUIRE(type == ALVR_CODEC_HEVC && data && len > 0 && packet.headers.empty());
+    REQUIRE(type == (test_profile::hevc ? ALVR_CODEC_HEVC : ALVR_CODEC_H264)
+            && data && len > 0 && packet.headers.empty());
     packet.headers.assign(data, data + len);
 };
 void (*VideoSend)(unsigned long long, unsigned char*, int, bool) =
@@ -100,8 +104,8 @@ void (*VideoSend)(unsigned long long, unsigned char*, int, bool) =
 static bool hasIdr(const Bytes& data) {
     for (size_t i = 0; i + 3 < data.size(); ++i) {
         if (!data[i] && !data[i + 1] && data[i + 2] == 1) {
-            const int type = (data[i + 3] >> 1) & 63;
-            if (type == 19 || type == 20) return true;
+            const int type = test_profile::hevc ? (data[i + 3] >> 1) & 63 : data[i + 3] & 31;
+            if (test_profile::hevc ? (type == 19 || type == 20) : type == 5) return true;
         }
     }
     return false;
@@ -122,10 +126,12 @@ static Texture makeTexture(ID3D11Device* d, UINT w, UINT h,
 
 static void configure(UINT width, UINT height, bool ffr) {
     auto& s = Settings::Instance();
-    s.m_codec = ALVR_CODEC_HEVC;
+    s.m_codec = test_profile::hevc ? ALVR_CODEC_HEVC : ALVR_CODEC_H264;
+    s.m_h264Profile = ALVR_H264_PROFILE_HIGH;
+    s.m_entropyCoding = ALVR_CAVLC;
     s.m_renderWidth = width;
     s.m_renderHeight = height;
-    s.m_refreshRate = 90;
+    s.m_refreshRate = test_profile::hz;
     s.m_rateControlMode = ALVR_CBR;
     s.m_enableHdr = false;
     s.m_use10bitEncoder = false;
@@ -140,8 +146,9 @@ static void configure(UINT width, UINT height, bool ffr) {
     s.m_sharpening = .2f;
     s.m_encodingGamma = s.m_gamma = 1;
     s.m_useFullRangeEncoding = true;
-    s.m_nvencQualityPreset = 3;
-    s.m_nvencMultiPass = NV_ENC_MULTI_PASS_DISABLED;
+    s.m_nvencQualityPreset = test_profile::hevc ? 3 : 1;
+    s.m_nvencMultiPass = test_profile::quarter ? NV_ENC_TWO_PASS_QUARTER_RESOLUTION
+                                                : NV_ENC_MULTI_PASS_DISABLED;
     s.m_nvencTuningPreset = NV_ENC_TUNING_INFO_LOW_LATENCY;
     s.m_nvencAdaptiveQuantizationMode = SpatialAQ;
     s.m_nvencLowDelayKeyFrameScale = s.m_nvencRefreshRate = -1;

@@ -88,9 +88,10 @@ static void verifyInput(ID3D11Device* dev, ID3D11DeviceContext* ctx,
 
 static void runScale(const std::shared_ptr<CD3DRender>& render, const std::string& stage, bool enable) {
     const bool pilot = stage == "pilot", verify = stage == "verify";
-    const bool stereo = stage == "balanced" || verify;
-    const UINT w = pilot ? 1536 : 2176, h = pilot ? 672 : 960;
-    constexpr UINT side = 1856;
+    const bool extended = stage == "stability";
+    const bool stereo = stage == "stereo" || verify || extended;
+    const UINT w = pilot ? 1536 : test_profile::width, h = pilot ? 672 : test_profile::height;
+    constexpr UINT side = test_profile::eye;
     configure(stereo ? 2 * side : w, stereo ? side : h, stereo);
     auto& s = Settings::Instance();
     setRoot(enable);
@@ -127,13 +128,17 @@ static void runScale(const std::shared_ptr<CD3DRender>& render, const std::strin
     IDRScheduler scheduler;
     scheduler.OnStreamStart();
     std::vector<Packet> out;
-    for (frame = 0; frame < (pilot ? 3 : 8); ++frame) {
+    const int count = pilot ? 3 : (extended ? 96 : 8);
+    for (frame = 0; frame < count; ++frame) {
         if (frame) Sleep(16);
         if (stereo) {
             ID3D11Texture2D* eyes[1][2] = {{left.Get(), right.Get()}};
-            const float dx = float(frame * 7) / side;
+            // Preserve the exact first eight frames. Vary the vertical crop on
+            // subsequent passes without sampling beyond either eye.
+            const float dx = float((frame % 8) * 7) / side;
+            const float dy = float((frame / 8) * 4) / side;
             const float span = 1.f - 56.f / side;
-            vr::VRTextureBounds_t bounds[1][2] = {{{dx, 0, dx + span, 1}, {dx, 0, dx + span, 1}}};
+            vr::VRTextureBounds_t bounds[1][2] = {{{dx, dy, dx + span, 1}, {dx, dy, dx + span, 1}}};
             vr::HmdMatrix34_t poses[1]{};
             poses[0].m[0][0] = poses[0].m[1][1] = poses[0].m[2][2] = 1;
             REQUIRE(fr->RenderFrame(eyes, bounds, poses, 1, false, "", ""));
@@ -148,7 +153,7 @@ static void runScale(const std::shared_ptr<CD3DRender>& render, const std::strin
         if (frame == 4) scheduler.OnPacketLoss();
         const bool request = scheduler.CheckIDRInsertion();
         REQUIRE(request == (frame == 0 || frame == 4));
-        const uint64_t timestamp = (frame + 1) * 1'000'000'000ULL / 90;
+        const uint64_t timestamp = (frame + 1) * 1'000'000'000ULL / test_profile::hz;
         outputs = 0;
         packet = {};
         encoder.Transmit(surface.Get(), 0, timestamp, request);
@@ -180,7 +185,9 @@ int main(int argc, char** argv) try {
     std::cout << std::unitbuf;
     REQUIRE(argc == 3 && (std::string(argv[2]) == "copy" || std::string(argv[2]) == "direct"));
     const std::string stage = argv[1];
-    REQUIRE(stage == "pilot" || stage == "encoded" || stage == "balanced" || stage == "verify");
+    REQUIRE(stage == "pilot" || stage == "encoded" || stage == "stereo" || stage == "verify"
+            || stage == "stability");
+    if (stage == "stability") localLimit = test_profile::stability_limit * MiB;
     auto render = createRenderer();
     {
         Watch watch;

@@ -1,4 +1,5 @@
 #pragma once
+#include "test_profile.h"
 #include <atomic>
 #include <thread>
 
@@ -6,11 +7,13 @@
 static ComPtr<IDXGIAdapter3> adapter;
 constexpr uint64_t MiB = 1024ULL * 1024;
 static std::atomic_uint64_t peak{0}, samples{0};
+// Selected before device creation or starting the sampling thread.
+static uint64_t localLimit = test_profile::limit * MiB;
 
 static uint64_t sampleLocal() {
     DXGI_QUERY_VIDEO_MEMORY_INFO info{};
     if (FAILED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info))
-        || info.CurrentUsage >= 184 * MiB || info.Budget < 512 * MiB) {
+        || info.CurrentUsage >= localLimit || info.Budget < 512 * MiB || info.Budget < 2 * localLimit) {
         std::fprintf(stderr, "STOP DXGI usage=%llu budget=%llu\n", info.CurrentUsage, info.Budget);
         std::fflush(stderr);
         std::_Exit(22);
