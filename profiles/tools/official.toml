@@ -1,0 +1,28 @@
+# The verifier runs separately from PlumeVR. Materialize as work/profile-dev/Cargo.toml.
+[package]
+name = "plumevr-profile-check"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "snapshot"
+path = "../stream-host/profiles/tools/snapshot.rs"
+
+[[bin]]
+name = "verify"
+path = "../stream-host/profiles/tools/verify.rs"
+required-features = ["verify"]
+
+[features]
+verify = ["dep:stream-profiles"]
+
+[dependencies]
+alvr_common = { path = "../ALVR/alvr/common", version = "=20.14.1" }
+alvr_events = { path = "../ALVR/alvr/events", version = "=20.14.1" }
+alvr_packets = { path = "../ALVR/alvr/packets", version = "=20.14.1" }
+alvr_server_io = { path = "../ALVR/alvr/server_io", version = "=20.14.1" }
+alvr_session = { path = "../ALVR/alvr/session", version = "=20.14.1" }
+anyhow = "1"
+serde_json = "1"
+stream-profiles = { path = "../stream-host/profiles", optional = true }
