@@ -19,6 +19,7 @@ The SteamVR driver owns tracking, audio, encoding and video transport. Open the 
 - **A small native panel.** Win32 handles events. Tiny-skia draws directly into the Windows bitmap. System fonts provide English, Simplified Chinese and Japanese. Settings follow the Windows display language by default and fall back to English. Minimizing pauses polling.
 - **Keep the original picture.** The default leaves video settings alone. Optional [profiles](profiles) change the encoder, resolution, rate and bitrate explicitly. Original restores the managed fields from before the first change.
 - **Less work per packet.** The Windows sender probes UDP segmentation and falls back to individual packets. The optional Android client reuses fragment tracking and bounds reassembly. The ALVR v20.14.1 wire format is retained.
+- **Bounded feedback history.** The driver keeps at most 4,096 unmatched frame sizes during a loss of latency feedback. A late report for an expired record cannot discard newer measurements.
 - **An experimental NVIDIA path.** Eligible SDR H.264 and HEVC sessions can try sharing the final texture with NVENC. Standard input is the default. The panel reports the active path so a fallback is visible.
 - **Local measurements.** Save up to 90 samples from Performance. Reports include timing, packet loss, negotiated video parameters and active paths. Device names and IP addresses stay out of the report.
 

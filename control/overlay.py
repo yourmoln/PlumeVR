@@ -11,6 +11,31 @@ def once(source, old, new):
     return source.replace(old, new)
 
 
+def limit_feedback(text: str) -> str:
+    """Bound unmatched byte counts without changing ordinary rate control."""
+    text = once(text, "pub struct BitrateManager {", """// This is a queue of byte counts, never encoded images. Allocate lazily.
+// 4096 frames span over 34 seconds at 120 Hz, vs 256 tracking samples by default.
+const PLUME_PENDING_FRAMES: usize = 4096;
+
+pub struct BitrateManager {
+    plume_evicted: bool,""")
+    text = once(text, "            packet_bytes_history: VecDeque::new(),",
+                "            plume_evicted: false,\n            packet_bytes_history: VecDeque::new(),")
+    push = "        self.packet_bytes_history.push_back((timestamp, size_bytes));"
+    text = once(text, push, """        if self.packet_bytes_history.len() >= PLUME_PENDING_FRAMES {
+            self.packet_bytes_history.pop_front();
+            self.plume_evicted = true;
+        }
+""" + push)
+    # A very old feedback packet can still arrive after eviction. The original
+    # miss loop would consume every newer record. Keep those for their own
+    # timestamps. Do not skip the decoder limiter later in the same function.
+    start = text.index("        while let Some(&(history_timestamp, size_bytes))")
+    end = text.index("        if let BitrateMode::Adaptive", start)
+    return text[:start] + """        if !self.plume_evicted || self.packet_bytes_history.iter().any(|&(t, _)| t == timestamp) {
+""" + textwrap.indent(text[start:end].rstrip(), "    ") + "\n        }\n\n" + text[end:]
+
+
 def apply(root: Path):
     core = root / "alvr/server_core/src"
     files = [core / n for n in ("lib.rs", "statistics.rs", "web_server.rs", "logging_backend.rs")]
@@ -87,7 +112,9 @@ def apply(root: Path):
                """                        if SESSION_MANAGER.write().set_values(descs).is_err() {
                             return reply(StatusCode::BAD_REQUEST);
                         }""")
-    for p, data in zip(files, (lib, stats, web, logging, fs)):
+    files.append(core / "bitrate.rs")
+    rates = limit_feedback(files[-1].read_text(encoding="utf8"))
+    for p, data in zip(files, (lib, stats, web, logging, fs, rates)):
         p.write_text(data, encoding="utf8", newline="\n")
     shutil.copyfile(Path(__file__).with_name("plume.rs"), core / "plume.rs")
 

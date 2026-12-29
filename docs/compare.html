@@ -71,8 +71,9 @@ canvas{width:100%;height:215px;margin:10px 0 0;display:block}
 </article>
 <div class="grid">
 <article><h2 data-i="rx"></h2><div class="value good">−66.1%</div><p data-i="rxnote"></p><p class="dim" data-i="rxlim"></p></article>
-<article><h2 data-i="idle"></h2><div class="value">17.24 MiB</div><p data-i="idlenote"></p><p class="dim" data-i="idlelim"></p></article>
+<article><h2 data-i="idle"></h2><div class="value">17.14 MiB</div><p data-i="idlenote"></p><p class="dim" data-i="idlelim"></p></article>
 </div>
+<article><h2 data-i="feedback"></h2><p data-i="history"></p><p class="dim" data-i="historyLimit"></p></article>
 <article><h2 data-i="picture"></h2><p data-i="same"></p><p data-i="surface"></p><p class="dim" data-i="limits"></p></article>
 <article><h2 data-i="first"></h2><p data-i="steps"></p><p data-i="unsigned" class="dim"></p></article>
 </section>
@@ -108,9 +109,12 @@ rx:['接收端分片重组','受信側の再構成','Receiver reassembly'],
 rxnote:['每帧 140,000 字节时，接收线程每帧 CPU 周期从 747,604 降至 253,759。预热后，测试线程未观察到新的 Rust 堆分配。','140,000 バイトのフレームで受信側の CPU サイクルが 747,604 から 253,759 に減少。準備後の測定スレッドで Rust の追加ヒープ割り当ては観測されませんでした。','At 140,000 bytes per frame, cycles fell from 747,604 to 253,759. No new Rust heap allocations were observed on the measured thread after warm-up.'],
 rxlim:['仅 Windows 回环。Quest 上的功耗、帧率和温度尚未验证。','Windows ループバックのみ。Quest の電力、FPS、温度は未検証です。','Windows loopback only. Quest power, FPS and thermals remain untested.'],
 idle:['面板待机工作集','パネルの待機時ワーキングセット','Idle panel working set'],
-idlenote:['三次隐藏窗口测试的中位数。私有内存中位数为 5.64 MiB。预热后各观察约 4 秒，CPU 计时器未记录增量。','非表示での 3 回の中央値。プライベートバイトは中央値 5.64 MiB。各回の準備後、約 4 秒間の CPU 時間に計測可能な増加はありませんでした。','Median of three hidden starts. Median private bytes were 5.64 MiB. The CPU timer showed no measurable increase in each four-second post-warm-up window.'],
+idlenote:['六次隐藏窗口测试的中位数。私有内存中位数为 5.55 MiB。预热后各观察约 4 秒，CPU 计时器未记录增量。','非表示での 6 回の中央値。プライベートバイトは中央値 5.55 MiB。各回の準備後、約 4 秒間の CPU 時間に計測可能な増加はありませんでした。','Median of six hidden starts. Median private bytes were 5.55 MiB. The CPU timer showed no measurable increase in each four-second post-warm-up window.'],
 idlelim:['不含游戏、SteamVR、驱动和实时采样。可关闭面板继续串流。','ゲーム、SteamVR、ドライバーと配信時の監視は対象外です。配信中にパネルを終了できます。','Excludes game, SteamVR, driver and live polling. The panel can exit during play.'],
 picture:['画面一致性与显存','映像の一致と VRAM','Image checks and VRAM'],
+feedback:['延迟反馈中断时的内存','遅延フィードバックが途絶えた場合','Memory during feedback outages'],
+history:['模拟 90 Hz 持续一小时没有有效反馈时，原版为 324,000 条待匹配记录预留了 12 MiB。PlumeVR 只保留最近 4,096 条，占 96 KiB。两种实现的 40,000 次常规码率和帧率决策完全一致。','90 Hz で 1 時間有効なフィードバックがない状況を模擬したところ、従来版は 324,000 件で 12 MiB を確保。PlumeVR は直近 4,096 件で 96 KiB でした。通常時のビットレートとフレームレートの判断は 40,000 回すべて一致しました。','Simulating one hour at 90 Hz with no usable feedback left 324,000 pending records and 12 MiB of reserved storage in the reference. PlumeVR retained the latest 4,096 records in 96 KiB. All 40,000 regular rate-control decisions matched.'],
+historyLimit:['这里只统计时间戳和字节数队列。正常串流时不会固定节省这部分内存。','タイムスタンプとバイト数のキューのみの比較です。通常のメモリ削減量は異なります。','Only timestamp and byte-count storage is measured. These savings apply to a prolonged outage.'],
 same:['RTX 3080 的实际渲染和 NVENC 测试中，10 组共 80 帧合成画面的原版、标准复制和实验直传输出逐字节相同，覆盖 H.264 与 HEVC。另有 16 项回退和适用条件测试通过。','RTX 3080 の実レンダラーと NVENC を使い、H.264 と HEVC で合成映像 10 組 80 フレームを検証。従来版、標準コピー、試験的な直接入力の出力がバイト単位で一致し、フォールバックと適用条件の 16 項目も通過しました。','The RTX 3080 renderer and NVENC produced byte-identical output across stock, copy and direct paths in 10 synthetic cases totaling 80 frames with H.264 and HEVC. Sixteen eligibility and fallback cases passed.'],
 surface:['直传默认关闭。以 2176 × 960 的四字节纹理为例，理论上可省一次复制及 7.97 MiB 纹理负载。驱动分配、缓存和头显协商尺寸都会影响整机实际显存。','直接入力は初期設定では無効です。2176 × 960 の 4 バイトテクスチャなら、理論上はコピー 1 回と 7.97 MiB 分のデータが不要になります。実際の VRAM はドライバーやキャッシュ、映像サイズによります。','Direct input is off by default. For a four-byte 2176 × 960 texture it can eliminate one copy and a logical 7.97 MiB texture. Actual VRAM depends on allocation, caching and negotiated size.'],
 limits:['这组一致性检查使用 320 × 192 和 384 × 192 小画面。真实游戏、长时间运行及无线头显还需验证。','一致の検証には 320 × 192 と 384 × 192 の小さな映像を使用しました。実際のゲーム、長時間の使用、無線ヘッドセットは未検証です。','This consistency test uses small 320 × 192 and 384 × 192 outputs. Games, long sessions and wireless headsets remain unverified.'],

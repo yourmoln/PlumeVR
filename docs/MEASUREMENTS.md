@@ -18,6 +18,20 @@ Each row compares medians of six runs, with 30 warm-up and 180 measured frames p
 
 **Individual UDP.** The larger follow-up used two sets of 30 alternating AB/BA pairs per rate. At 100 Mbps the median paired changes versus ALVR were about +0.36% in cycles and +0.02% in send P95. At 200 Mbps they were +0.32% and +2.49%. This path is a compatibility option. There is no consistent speed advantage in these samples. Paired ratios use each run's baseline, so they differ from ratios of aggregate medians.
 
+## When latency reports stop
+
+The reference controller stores a timestamp and byte count per encoded frame. If reports are absent or all estimated network latencies saturate to zero, the matching queue can grow for the lifetime of the connection. PlumeVR evicts the oldest record after 4,096 unmatched entries. If a report for an evicted frame arrives, it cannot consume newer records. An expired size is unavailable for bitrate matching. Decoder overload protection still runs for a nonzero network latency.
+
+The [feedback tests](../control/test_feedback.rs) simulated an hour of frame submissions with either absent reports or zero network latency. The table shows the reserved element storage of the queue, computed from its actual capacity and 24-byte element size on Windows x64. The test generated events in a loop without waiting an hour. These savings apply to a prolonged feedback outage.
+
+| Simulated Hz | Submitted frames | ALVR queue | PlumeVR queue |
+| ---: | ---: | ---: | ---: |
+| 72 | 259,200 | 6 MiB | 96 KiB |
+| 90 | 324,000 | 12 MiB | 96 KiB |
+| 120 | 432,000 | 12 MiB | 96 KiB |
+
+The original and patched controllers returned identical requested bitrates and frame rates for 20,000 constant and 20,000 adaptive decisions, with missed and reordered reports. The test forces updates to avoid wall-clock effects. Both controllers matched on receipt of the most recent valid feedback after each gap. Sustained lags beyond the cap can change which samples are available. This cap only removes timing metadata.
+
 ## Client fragment reassembly
 
 These Windows loopback tests use the same Rust receiver code as the optional APK. Six timing runs and two allocation runs per arm use 120 measured frames each. The allocator counter covers calls on the measured thread after warm-up.
@@ -44,7 +58,7 @@ At 320×192 per eye the software codec fixtures sent 312 video access units. The
 - [Transport tests](../transport) compare the bytes of each datagram and the reassembled NAL, including boundaries, reordered inputs, failures, media sharing and late or missing fragments. The encoder settings do not change when selecting the UDP path.
 - The [hardware test](../gpu) exercised the real Windows renderer and NVENC on 80 synthetic frames. Stock, standard copy and direct input produced identical configuration NALs, video payloads, timestamps and IDR flags. Ten eight-frame cases covered H.264 and HEVC, foveation, rate changes and selected color correction settings. These fixtures use small 320×192 or 384×192 outputs. Sixteen eligibility and recovery cases also passed.
 - Direct NVENC input is **off by default**. A shared 2176×960 texture avoids one logical 7.97 MiB payload and its copy. The comparison depends on actual negotiated dimensions. Allocation alignment, driver caches and other surfaces affect process VRAM.
-- On three starts of the packaged controller's hidden `check-ui` diagnostic, working set was 17.17–17.69 MiB and private bytes 5.55–5.78 MiB. With SteamVR stopped and no registered PlumeVR driver, the median was 17.24 MiB working set and 5.64 MiB private. After a 1.7-second warm-up, two process samples roughly 3.97 seconds apart showed no increase in CPU time at the timer's resolution. This short test excludes driver, game, compositor and active polling. The panel can exit while streaming.
+- On [six starts](data/panel.csv) of the packaged controller's hidden `check-ui` diagnostic, working set was 17.07–17.68 MiB and private bytes 5.52–5.80 MiB. With SteamVR stopped and no registered PlumeVR driver, the median was 17.14 MiB working set and 5.55 MiB private. After a 1.7-second warm-up, two process samples roughly 3.97 seconds apart showed no increase in CPU time at the timer's resolution. This short test excludes driver, game, compositor and active polling. The panel can exit while streaming.
 - The [panel, profiles and registration tests](BUILD.md) cover 66 Rust cases. The preview renderer checked 105 layouts at each of 9 scales from 65% to 300% across three languages, with zero detected text overflows using the installed fonts. Preview readings are fixtures. The package checks run in a temporary location. No user driver was registered for the tests.
 
 ## Reproduce the comparisons
@@ -56,8 +70,15 @@ python -B transport/verify.py ../ALVR --require-segmentation --benchmark tx.csv
 python -B transport/verify.py ../ALVR --benchmark plain-a.csv --plain-rounds 30
 python -B transport/verify.py ../ALVR --benchmark plain-b.csv --plain-rounds 30
 python -B receive/verify.py ../ALVR --benchmark rx.csv
+python -B control/verify_feedback.py --source ../ALVR --work-dir ../feedback-check
 python -B compat/run.py --upstream ../ALVR --scratch ../compat-dev --boot --transport --status-cli --repeat 2
 python -B compat/run.py --upstream ../ALVR --scratch ../compat-dev --boot --transport --status-cli --repeat 2 --client-receive
+```
+
+For panel measurements, extract your trusted build to a new folder, leave it unregistered and stop SteamVR. Supply the directory containing both executables to the [measurement script](../tests/measure_panel.ps1).
+
+```powershell
+.\tests\measure_panel.ps1 -Directory ..\plume-build\PlumeVR -Rounds 6
 ```
 
 ## A useful headset test

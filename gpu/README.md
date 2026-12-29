@@ -65,6 +65,8 @@ The last three commands use x64 MSVC and a Windows SDK. Run from x64 Developer P
 
 ## Observations and limits
 
+An additional [balanced-resolution comparison](tests/scale) measures local DXGI usage in separate copy and direct processes. It checks 3712×1856 stereo input, 2176×960 FFR output, picture bytes and encoder output. Its default command only builds the experiment. Hardware measurements require an idle RTX 3080 with sufficient headroom and an explicit request.
+
 One Windows x64 run used an RTX 3080 10 GiB, driver 617.14, MSVC 14.44 and Windows SDK 10.0.26100.0. The hardware probe used the pinned NVENC 12.0 API header. The stock capture matched the patched copy and direct captures for **80 synthetic frames**. Ten cases each had eight frames, with H.264 P1 and HEVC P3, single and quarter-resolution passes, FFR off and on, plus two HEVC cases with color correction. The renderer produced 320×192 directly or 384×192 from a 640×384 composition. Requests changed rates on frames 0, 2 and 5, and requested another IDR on frame 4. All 16 recovery or eligibility cases passed. The comparison included the host C++ mode callback using a local stub. The full Rust driver, concurrent compositor scheduling, real headset behavior, other drivers and sustained latency remain untested.
 
 The combined run's temporary capture SHA-256 was `45b0b90cecae92fc59b0fd8e764c6fb5a26c65af266d3b2796808f879d12547f`. Compare runs on the same hardware and driver. This digest is informational.
