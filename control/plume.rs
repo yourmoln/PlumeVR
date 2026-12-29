@@ -5,12 +5,21 @@ use crate::{ConnectionContext, FILESYSTEM_LAYOUT, SESSION_MANAGER};
 use alvr_events::StatisticsSummary;
 use serde_json::{json, Value};
 use std::{
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
     time::{Duration, Instant},
 };
 
 pub static NEEDS_RESTART: AtomicBool = AtomicBool::new(false);
 pub static LOG_TO_DISK: AtomicBool = AtomicBool::new(false);
+pub static NVENC: AtomicU8 = AtomicU8::new(0);
+static GROUP_LIMIT: AtomicU8 = AtomicU8::new(u8::MAX);
+
+#[allow(dead_code)] // only the packaged Windows sender reports its capabilities
+pub fn note_transport(limit: u8) {
+    if GROUP_LIMIT.load(Ordering::Relaxed) != limit {
+        GROUP_LIMIT.store(limit, Ordering::Relaxed);
+    }
+}
 
 pub fn events_requested() -> bool {
     LOG_TO_DISK.load(Ordering::Relaxed)
@@ -72,11 +81,26 @@ pub fn snapshot(ctx: &ConnectionContext, settings: bool) -> Value {
         snapshot["session"] = json!(current);
     } else {
         let clients = session.client_list().clone();
+        let c = &session.session().openvr_config;
+        let (width, height, fps, codec, ten_bit, hdr, ffr) = (
+            c.eye_resolution_width,c.eye_resolution_height,c.refresh_rate,c.codec,
+            c.use_10bit_encoder,c.enable_hdr,c.enable_foveated_encoding
+        );
         drop(session);
         snapshot["clients"] = json!(clients);
         if clients.values().any(|c| c.connection_state == alvr_common::ConnectionState::Streaming) {
             let data = ctx.statistics_manager.read().as_ref().map(|s| s.plume.clone());
-            snapshot["metrics"] = data.and_then(Metrics::into_report).unwrap_or(Value::Null);
+            snapshot["metrics"] = data.and_then(Metrics::into_report).map(|mut report| {
+                let limit = GROUP_LIMIT.load(Ordering::Relaxed);
+                report["pipeline"] = json!({
+                    "eye_width":width,"eye_height":height,"hz":fps,
+                    "codec":match codec {0=>"H264",1=>"HEVC",2=>"AV1",_=>"Unknown"},
+                    "ten_bit":ten_bit,"hdr":hdr,"ffr":ffr,
+                    "group_limit":(limit!=u8::MAX).then_some(limit),
+                    "nvenc":match NVENC.load(Ordering::Relaxed) {1=>"Copy",2=>"Direct",_=>"Unknown"}
+                });
+                report
+            }).unwrap_or(Value::Null);
         }
     }
     snapshot
